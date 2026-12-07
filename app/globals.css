@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #1d4ed8;
+  --color-brand-dark: #1e40af;
+  --color-brand-soft: #eaf1ff;
+  --color-navy: #0b1b3a;
+  --color-surface: #f4f7fc;
+  --color-line: #dbe3ef;
+  --color-ink: #0f172a;
+  --color-muted: #51617a;
+}
+
+/* Typography floor: every element renders at 16px or larger. */
+html { font-size: 16px; }
+body { @apply bg-white font-sans text-base leading-relaxed text-ink antialiased; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+@utility input-control { @apply w-full rounded-md border border-line bg-white px-4 py-3 text-base placeholder:text-slate-400; }

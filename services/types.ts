@@ -1,0 +1,158 @@
+export interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export interface Institution {
+  id: number;
+  name: string;
+  country?: string | null;
+}
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  orcid?: string | null;
+  department?: string | null;
+  role: "researcher" | "reviewer" | "editor" | "admin";
+  institution?: Institution | null;
+  has_active_subscription: boolean;
+}
+
+export interface AuthPayload {
+  user: User;
+  token: string;
+}
+
+export interface Journal {
+  id: number;
+  slug: string;
+  name: string;
+  description?: string | null;
+}
+
+export interface Discipline {
+  id: number;
+  slug: string;
+  name: string;
+  focus?: string | null;
+}
+
+export interface PublicationItem {
+  id: number;
+  slug: string;
+  title: string;
+  category?: string | null;
+  authors: string;
+  affiliation: string;
+  published_on?: string | null;
+  abstract: string;
+  tags?: string[];
+  citations: number;
+  journal?: string | null;
+  doi: string;
+  open_access: boolean;
+}
+
+export interface PaginatedPublications {
+  items: PublicationItem[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    total: number;
+  };
+}
+
+export interface SubscriptionPlanItem {
+  id: "basic" | "professional" | "institutional";
+  label: string;
+  price_usd: number;
+  duration_years: number;
+}
+
+export interface Payment {
+  id: number;
+  transaction_id: string;
+  bill_number: string;
+  amount: number;
+  currency: string;
+  status: "pending" | "paid" | "failed" | "cancelled" | "expired";
+  qr_string?: string | null;
+  md5?: string | null;
+  expires_at?: string | null;
+  paid_at?: string | null;
+}
+
+export interface Subscription {
+  id: number;
+  plan: string;
+  plan_label: string;
+  amount: number;
+  status: "pending" | "active" | "expired" | "cancelled";
+  starts_at?: string | null;
+  expires_at?: string | null;
+  latest_payment?: Payment | null;
+}
+
+export interface Submission {
+  id: number;
+  paper_code: string;
+  title: string;
+  abstract: string;
+  keywords: string;
+  article_type: string;
+  status: string;
+  submitted_at?: string | null;
+  journal?: Journal;
+  discipline?: Discipline;
+}
+
+export interface ConferenceData {
+  id: number;
+  slug: string;
+  name: string;
+  full_name: string;
+  tagline?: string | null;
+  venue: string;
+  format: string;
+  start_date: string;
+  end_date: string;
+  registration_closes_at?: string | null;
+  important_dates?: { label: string; date: string; status: string; description?: string | null }[];
+  program_days?: {
+    id: string;
+    label: string;
+    sessions: { time: string; title: string; speaker: string; type: string }[];
+  }[];
+  committees?: {
+    id: string;
+    people: { name: string; role: string; affiliation: string }[];
+  }[];
+}
+
+export interface ConferenceRegistration {
+  id: number;
+  conference_id: number;
+  full_name: string;
+  email: string;
+  institution: string;
+  country: string;
+  participant_category: string;
+  attendance_mode: string;
+  fee_amount: number;
+  payment_status: string;
+  registered_at?: string | null;
+  latest_payment?: Payment | null;
+}
+
+export interface NewsArticleItem {
+  id: number;
+  slug: string;
+  title: string;
+  category: string;
+  published_on?: string | null;
+  summary: string;
+  body: string[];
+}
