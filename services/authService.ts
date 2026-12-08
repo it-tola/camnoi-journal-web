@@ -1,5 +1,5 @@
 import { apiClient, clearAuthToken, setAuthToken } from "@/lib/axios";
-import type { ApiResponse, AuthPayload, User } from "./types";
+import type { ApiResponse, AuthPayload, Institution, User } from "./types";
 
 export interface RegisterPayload {
   name: string;
@@ -14,6 +14,19 @@ export interface RegisterPayload {
 export interface LoginPayload {
   email: string;
   password: string;
+}
+
+export interface UpdateProfilePayload {
+  name: string;
+  institution_id?: number | null;
+  department?: string;
+  orcid?: string;
+}
+
+export interface UpdatePasswordPayload {
+  current_password: string;
+  password: string;
+  password_confirmation: string;
 }
 
 export const authService = {
@@ -40,5 +53,19 @@ export const authService = {
     } finally {
       clearAuthToken();
     }
+  },
+
+  async updateProfile(payload: UpdateProfilePayload): Promise<User> {
+    const { data } = await apiClient.patch<ApiResponse<User>>("/auth/profile", payload);
+    return data.data;
+  },
+
+  async updatePassword(payload: UpdatePasswordPayload): Promise<void> {
+    await apiClient.patch("/auth/password", payload);
+  },
+
+  async getInstitutions(): Promise<Institution[]> {
+    const { data } = await apiClient.get<ApiResponse<Institution[]>>("/institutions");
+    return data.data;
   },
 };

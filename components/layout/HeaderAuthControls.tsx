@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, CreditCard, FileText, LayoutDashboard, LogOut } from 'lucide-react';
+import { ChevronDown, CreditCard, FileText, LayoutDashboard, LogOut, UserCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Badge } from '@/components/ui/Badge';
 
@@ -130,6 +130,16 @@ function MemberMenu({ userName, hasActiveSubscription, isStaff, onSignOut }: Mem
           </div>
 
           <div role="separator" className="my-1 h-px bg-line" />
+
+          <Link
+            href="/profile"
+            role="menuitem"
+            onClick={() => setIsOpen(false)}
+            className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm text-ink transition-colors hover:bg-surface"
+          >
+            <UserCircle className="size-4 text-muted" aria-hidden />
+            Profile
+          </Link>
 
           <Link
             href="/my-submissions"

@@ -1,10 +1,9 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
 import { primaryNavigation } from '@/lib/data/site';
 import { Container } from '@/components/ui/Container';
 import { HeaderAuthControls } from './HeaderAuthControls';
-import BRAND_LOGO from '@/public/images/camnoi.png';
+import BrandLogo from '../features/BrandLogo';
 
 const PUBLISH_LINK_CLASS_NAME =
   'hidden items-center rounded-md border border-brand px-4 py-2 text-base font-medium text-brand transition-colors hover:bg-brand hover:text-white sm:inline-flex';
@@ -13,14 +12,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center justify-between gap-6">
-        <Link href="/" className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <Image src={BRAND_LOGO} alt="CAMNOI logo" className="size-12" priority />
-          <div className="leading-5">
-            <span className="block text-[18px] font-semibold text-brand">CAMNOI</span>
-            <span className="block text-xs text-muted">Journal Platform</span>
-          </div>
-        </Link>
-
+        <BrandLogo />
         <nav aria-label="Primary" className="hidden items-center gap-7 text-muted md:flex">
           {primaryNavigation.map(({ label, href }) => (
             <Link key={label} href={href} className="transition-colors hover:text-ink">

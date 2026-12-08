@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { clearAuthToken, getAuthToken } from "@/lib/axios";
-import { authService, type LoginPayload, type RegisterPayload } from "@/services/authService";
+import { authService, type LoginPayload, type RegisterPayload, type UpdateProfilePayload } from "@/services/authService";
 import type { User } from "@/services/types";
 
 interface AuthContextValue {
@@ -12,6 +12,7 @@ interface AuthContextValue {
   hasActiveSubscription: boolean;
   login: (payload: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<User>;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -64,6 +65,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return registeredUser;
   }, []);
 
+  const updateProfile = useCallback(async (payload: UpdateProfilePayload) => {
+    const updatedUser = await authService.updateProfile(payload);
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
+
   const logout = useCallback(async () => {
     await authService.logout();
     setUser(null);
@@ -78,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasActiveSubscription: user?.has_active_subscription ?? false,
         login,
         register,
+        updateProfile,
         logout,
         refreshUser,
       }}
