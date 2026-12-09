@@ -197,7 +197,6 @@ export function HeaderAuthControls() {
     <MemberMenu
       userName={user.name}
       hasActiveSubscription={hasActiveSubscription}
-      subscriptionPlan={user.subscription_plan}
       isStaff={user.role === 'editor' || user.role === 'admin'}
       onSignOut={logout}
     />
