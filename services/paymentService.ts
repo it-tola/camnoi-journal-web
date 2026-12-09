@@ -2,9 +2,13 @@ import { apiClient } from "@/lib/axios";
 import type { ApiResponse, Payment } from "./types";
 
 export const paymentService = {
-  async check(transactionId: string): Promise<Pick<Payment, "id" | "transaction_id" | "status">> {
-    const { data } = await apiClient.get<ApiResponse<Pick<Payment, "id" | "transaction_id" | "status">>>(
-      `/payments/${transactionId}/check`
+  async submitReceipt(transactionId: string, receipt: File): Promise<Payment> {
+    const formData = new FormData();
+    formData.append("receipt", receipt);
+
+    const { data } = await apiClient.post<ApiResponse<Payment>>(
+      `/payments/${transactionId}/receipt`,
+      formData
     );
     return data.data;
   },

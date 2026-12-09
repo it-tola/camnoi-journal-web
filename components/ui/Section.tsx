@@ -14,11 +14,12 @@ interface SectionProps {
   children: ReactNode;
   id?: string;
   tone?: SectionTone;
+  className?: string;
 }
 
-export function Section({ children, id, tone = 'white' }: SectionProps) {
+export function Section({ children, id, tone = 'white', className = '' }: SectionProps) {
   return (
-    <section id={id} className={`scroll-mt-32 py-16 ${toneClassNames[tone]}`}>
+    <section id={id} className={`scroll-mt-32 py-16 ${toneClassNames[tone]} ${className}`}>
       <Container>{children}</Container>
     </section>
   );

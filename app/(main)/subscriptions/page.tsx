@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { usePlatform } from '@/context/PlatformContext';
 import { getApiErrorMessage } from '@/lib/axios';
 import { subscriptionService } from '@/services/subscriptionService';
-import type { SubscriptionPlanItem } from '@/services/types';
+import type { Subscription, SubscriptionPlanItem } from '@/services/types';
+import { BakongPaymentBox } from '@/components/features/BakongPaymentBox';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -52,6 +53,31 @@ export default function SubscriptionsPage() {
   const { subscriptionPlans } = usePlatform();
   const [isCreating, setIsCreating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingSubscription, setPendingSubscription] = useState<Subscription | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
+    let active = true;
+    void subscriptionService
+      .getAll()
+      .then((subscriptions) => {
+        if (!active) return;
+        const pending = subscriptions.find(
+          (sub) => sub.status === 'pending' && sub.latest_payment && sub.latest_payment.status !== 'paid',
+        );
+        setPendingSubscription(pending ?? null);
+      })
+      .catch(() => {
+        // Ignore silent background load errors
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
 
   const plansToRender: SubscriptionPlanItem[] =
     subscriptionPlans.length > 0
@@ -80,7 +106,10 @@ export default function SubscriptionsPage() {
     try {
       const subscription = await subscriptionService.create({ plan: planId });
       if (subscription.status === 'active') {
+        setPendingSubscription(null);
         await refreshUser();
+      } else {
+        setPendingSubscription(subscription);
       }
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error));
@@ -162,7 +191,7 @@ export default function SubscriptionsPage() {
                       onClick={() => void handleSelectPlan(plan.id)}
                       className="w-full"
                     >
-                      {isCreating ? 'Generating KHQR...' : `Pay $${plan.price_usd.toFixed(2)} / Year`}
+                      {isCreating ? 'Creating order...' : `Pay $${plan.price_usd.toFixed(2)} / Year`}
                     </Button>
                   ) : (
                     <Button href="/login" variant="outline" className="w-full">
@@ -175,12 +204,12 @@ export default function SubscriptionsPage() {
           })}
         </div>
 
-        {/* {activeSubscription?.latest_payment && (
+        {isAuthenticated && pendingSubscription?.latest_payment && (
           <Card className="mt-8 p-6">
             <h3 className="text-lg font-semibold">Complete your subscription payment</h3>
-            <BakongPaymentBox payment={activeSubscription.latest_payment} onPaid={refreshUser} />
+            <BakongPaymentBox payment={pendingSubscription.latest_payment} onSubmitted={() => refreshUser()} />
           </Card>
-        )} */}
+        )}
       </Section>
     </>
   );

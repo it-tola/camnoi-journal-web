@@ -1,146 +1,222 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { BookOpen, Filter, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { AlertCircle, BookOpen, Search, X } from 'lucide-react';
 import { usePlatform } from '@/context/PlatformContext';
+import { getApiErrorMessage } from '@/lib/axios';
 import { publicationService } from '@/services/publicationService';
 import type { PublicationItem } from '@/services/types';
 import { PublicationCard } from '@/components/features/PublicationCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 
-// const FALLBACK_ITEMS: PublicationItem[] = fallbackPublications.map((item, idx) => ({
-//   id: idx + 1,
-//   slug: item.slug,
-//   title: item.title,
-//   category: item.category,
-//   authors: item.authors,
-//   affiliation: item.affiliation,
-//   published_on: item.publishedOn,
-//   abstract: item.abstract,
-//   tags: item.tags,
-//   citations: item.citations,
-//   journal: item.journal,
-//   doi: item.doi,
-//   open_access: item.openAccess,
-// }));
+const PAGE_SIZE = 9;
+const SKELETON_COUNT = 3;
+const SEARCH_DEBOUNCE_MS = 300;
+const DEFAULT_SORT = 'latest';
+
+const SELECT_CLASS_NAME =
+  'rounded-md border border-line bg-white px-3.5 py-2.5 text-base text-ink focus:border-brand focus:outline-none';
+
+type SortOption = 'latest' | 'popular';
+
+interface BrowseFilters {
+  search: string;
+  category: string;
+  journal: string;
+  sort: SortOption;
+  openAccessOnly: boolean;
+  page: number;
+}
+
+interface PaginationMeta {
+  current_page: number;
+  last_page: number;
+  total: number;
+}
+
+const INITIAL_META: PaginationMeta = { current_page: 1, last_page: 1, total: 0 };
+
+function parseFilters(params: Pick<URLSearchParams, 'get'>): BrowseFilters {
+  return {
+    search: params.get('q') ?? '',
+    category: params.get('category') ?? '',
+    journal: params.get('journal') ?? '',
+    sort: params.get('sort') === 'popular' ? 'popular' : DEFAULT_SORT,
+    openAccessOnly: params.get('open_access') === '1',
+    page: Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1),
+  };
+}
+
+function buildQueryString(filters: BrowseFilters): string {
+  const params = new URLSearchParams();
+
+  if (filters.search) params.set('q', filters.search);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.journal) params.set('journal', filters.journal);
+  if (filters.sort !== DEFAULT_SORT) params.set('sort', filters.sort);
+  if (filters.openAccessOnly) params.set('open_access', '1');
+  if (filters.page > 1) params.set('page', String(filters.page));
+
+  return params.toString();
+}
+
+interface FilterSelectProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  children: ReactNode;
+}
+
+function FilterSelect({ label, value, onChange, children }: FilterSelectProps) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className={SELECT_CLASS_NAME}
+    >
+      {children}
+    </select>
+  );
+}
 
 export function ResearchBrowseClient() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { journals, disciplines } = usePlatform();
 
-  const query = searchParams.get('q') ?? '';
-  const sortParams = searchParams.get('sort') === 'popular' ? 'popular' : 'latest';
-  const categoryParams = searchParams.get('category') ?? '';
-  const journalParams = searchParams.get('journal') ?? '';
-  const openAccessParams = searchParams.get('open_access') === '1';
-
-  const [search, setSearch] = useState(query);
-  const [category, setCategory] = useState(categoryParams);
-  const [journal, setJournal] = useState(journalParams);
-  const [sort, setSort] = useState<'latest' | 'popular'>(sortParams);
-  const [openAccessOnly, setOpenAccessOnly] = useState(openAccessParams);
-  const [page, setPage] = useState(1);
+  const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
+  const [searchInput, setSearchInput] = useState(filters.search);
 
   const [items, setItems] = useState<PublicationItem[]>([]);
-  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
+  const [meta, setMeta] = useState<PaginationMeta>(INITIAL_META);
   const [isLoading, setIsLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
-  const loadPublications = useCallback(async () => {
-    setIsLoading(true);
+  const hasActiveFilters = Boolean(
+    filters.search || filters.category || filters.journal || filters.openAccessOnly || filters.sort !== DEFAULT_SORT,
+  );
 
-    const payload = {
-      search: search || undefined,
-      category: category || undefined,
-      journal: journal || undefined,
-      sort,
-      open_access: openAccessOnly || undefined,
-      page,
-      per_page: 9,
-    };
-
-    try {
-      const data = await publicationService.getAll(payload);
-      setItems(data.items);
-      setMeta(data.meta);
-      setUsingFallback(false);
-    } catch {
-      // const filtered = FALLBACK_ITEMS.filter((pub) => {
-      //   if (category && pub.category?.toLowerCase() !== category.toLowerCase()) return false;
-      //   if (journal && pub.journal?.toLowerCase() !== journal.toLowerCase()) return false;
-      //   if (openAccessOnly && !pub.open_access) return false;
-      //   if (search) {
-      //     const q = search.toLowerCase();
-      //     return (
-      //       pub.title.toLowerCase().includes(q) ||
-      //       pub.abstract.toLowerCase().includes(q) ||
-      //       pub.authors.toLowerCase().includes(q)
-      //     );
-      //   }
-      //   return true;
-      // }).sort((a, b) => (sort === 'popular' ? b.citations - a.citations : 0));
-      // setItems(filtered);
-      // setMeta({ current_page: 1, last_page: 1, total: filtered.length });
-      // setUsingFallback(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [search, category, journal, sort, openAccessOnly, page]);
+  const updateFilters = useCallback(
+    (changes: Partial<BrowseFilters>) => {
+      // Any filter change returns to page 1 unless a page is passed explicitly.
+      const queryString = buildQueryString({ ...filters, page: 1, ...changes });
+      router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
+    },
+    [filters, pathname, router],
+  );
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      void loadPublications();
-    }, 200);
+    if (searchInput === filters.search) return;
+
+    const timer = setTimeout(() => updateFilters({ search: searchInput }), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [loadPublications]);
+  }, [searchInput, filters.search, updateFilters]);
 
-  function updateQueryUrl(next: {
-    q?: string;
-    category?: string;
-    journal?: string;
-    sort?: string;
-    open_access?: boolean;
-  }) {
-    const params = new URLSearchParams();
-    const qVal = next.q ?? search;
-    const catVal = next.category ?? category;
-    const jVal = next.journal ?? journal;
-    const sortVal = next.sort ?? sort;
-    const oaVal = next.open_access ?? openAccessOnly;
+  useEffect(() => {
+    let isCancelled = false;
 
-    if (qVal) params.set('q', qVal);
-    if (catVal) params.set('category', catVal);
-    if (jVal) params.set('journal', jVal);
-    if (sortVal !== 'latest') params.set('sort', sortVal);
-    if (oaVal) params.set('open_access', '1');
+    async function loadPublications() {
+      setIsLoading(true);
+      setErrorMessage(null);
 
-    const qs = params.toString();
-    router.replace(qs ? `/research?${qs}` : '/research', { scroll: false });
-  }
+      try {
+        const data = await publicationService.getAll({
+          search: filters.search || undefined,
+          category: filters.category || undefined,
+          journal: filters.journal || undefined,
+          sort: filters.sort,
+          open_access: filters.openAccessOnly || undefined,
+          page: filters.page,
+          per_page: PAGE_SIZE,
+        });
 
-  function resetFilters() {
-    setSearch('');
-    setCategory('');
-    setJournal('');
-    setSort('latest');
-    setOpenAccessOnly(false);
-    setPage(1);
-    router.replace('/research', { scroll: false });
-  }
+        if (isCancelled) return;
+        setItems(data.items);
+        setMeta(data.meta);
+      } catch (err) {
+        if (!isCancelled) setErrorMessage(getApiErrorMessage(err));
+      } finally {
+        if (!isCancelled) setIsLoading(false);
+      }
+    }
 
-  const disciplineOptions = disciplines.length > 0 ? disciplines.map((d) => ({ label: d.name, value: d.slug })): [
-          { label: 'Computer science', value: 'Computer science' },
-          { label: 'Environmental science', value: 'Environmental science' },
-          { label: 'Engineering', value: 'Engineering' },
-          { label: 'Social sciences', value: 'Social sciences' },
-        ];
+    void loadPublications();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [filters, reloadToken]);
+
+  const handleSearchChange = (event: ChangeEvent<HTMLInputElement>) => setSearchInput(event.target.value);
+
+  const handleSortChange = (value: string) => updateFilters({ sort: value === 'popular' ? 'popular' : 'latest' });
+
+  const handleResetFilters = () => {
+    setSearchInput('');
+    router.replace(pathname, { scroll: false });
+  };
+
+  const handleRetry = () => setReloadToken((previous) => previous + 1);
+
+  const renderResults = () => {
+    if (isLoading) {
+      return (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {Array.from({ length: SKELETON_COUNT }, (_, index) => (
+            <Card key={index} className="h-72 animate-pulse bg-white p-6" />
+          ))}
+        </div>
+      );
+    }
+
+    if (errorMessage) {
+      return (
+        <Card className="p-10 text-center">
+          <AlertCircle className="mx-auto size-10 text-red-500" aria-hidden />
+          <h2 className="mt-4 text-xl font-semibold text-ink">Could not load research papers</h2>
+          <p className="mt-2 text-muted">{errorMessage}</p>
+          <div className="mt-5">
+            <Button type="button" variant="outline" onClick={handleRetry}>
+              Try again
+            </Button>
+          </div>
+        </Card>
+      );
+    }
+
+    if (items.length === 0) {
+      return (
+        <Card className="p-10 text-center">
+          <BookOpen className="mx-auto size-10 text-muted" aria-hidden />
+          <h2 className="mt-4 text-xl font-semibold text-ink">No matching research papers</h2>
+          <p className="mt-2 text-muted">Try adjusting your search keywords, discipline, or journal filter.</p>
+          {hasActiveFilters && (
+            <div className="mt-5">
+              <Button type="button" variant="outline" onClick={handleResetFilters}>
+                Reset all filters
+              </Button>
+            </div>
+          )}
+        </Card>
+      );
+    }
+
+    return (
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((publication) => (
+          <PublicationCard key={publication.slug} publication={publication} />
+        ))}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-8">
-      {/* Search & Filter Toolbar */}
       <Card className="p-5 sm:p-6">
         <div className="grid gap-4 lg:grid-cols-[1fr_auto_auto_auto]">
           <div className="relative">
@@ -149,101 +225,69 @@ export function ResearchBrowseClient() {
             </span>
             <input
               type="search"
-              value={search}
-              onChange={(e) => {
-                const value = e.target.value;
-                setSearch(value);
-                setPage(1);
-                updateQueryUrl({ q: value });
-              }}
+              value={searchInput}
+              onChange={handleSearchChange}
               placeholder="Search papers by title, author, or abstract..."
               aria-label="Search research papers"
               className="w-full rounded-md border border-line bg-white py-2.5 pr-4 pl-11 text-base text-ink placeholder:text-slate-400 focus:border-brand focus:outline-none"
             />
           </div>
 
-          <select
-            aria-label="Filter by discipline"
-            value={category}
-            onChange={(e) => {
-              const value = e.target.value;
-              setCategory(value);
-              setPage(1);
-              updateQueryUrl({ category: value });
-            }}
-            className="rounded-md border border-line bg-white px-3.5 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
+          <FilterSelect
+            label="Filter by discipline"
+            value={filters.category}
+            onChange={(category) => updateFilters({ category })}
           >
             <option value="">All disciplines</option>
-            {disciplineOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
+            {disciplines.map((discipline) => (
+              <option key={discipline.slug} value={discipline.slug}>
+                {discipline.name}
               </option>
             ))}
-          </select>
+          </FilterSelect>
 
-          <select
-            aria-label="Filter by journal"
-            value={journal}
-            onChange={(e) => {
-              const value = e.target.value;
-              setJournal(value);
-              setPage(1);
-              updateQueryUrl({ journal: value });
-            }}
-            className="rounded-md border border-line bg-white px-3.5 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
+          <FilterSelect
+            label="Filter by journal"
+            value={filters.journal}
+            onChange={(journal) => updateFilters({ journal })}
           >
             <option value="">All journals</option>
-            {journals.map((j) => (
-              <option key={j.slug} value={j.slug}>
-                {j.name}
+            {journals.map((journal) => (
+              <option key={journal.slug} value={journal.slug}>
+                {journal.name}
               </option>
             ))}
-          </select>
+          </FilterSelect>
 
-          <select
-            aria-label="Sort papers"
-            value={sort}
-            onChange={(e) => {
-              const value = e.target.value === 'popular' ? 'popular' : 'latest';
-              setSort(value);
-              setPage(1);
-              updateQueryUrl({ sort: value });
-            }}
-            className="rounded-md border border-line bg-white px-3.5 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
-          >
+          <FilterSelect label="Sort papers" value={filters.sort} onChange={handleSortChange}>
             <option value="latest">Latest published</option>
             <option value="popular">Most cited</option>
-          </select>
+          </FilterSelect>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
           <label className="inline-flex cursor-pointer items-center gap-2.5 text-base text-ink">
             <input
               type="checkbox"
-              checked={openAccessOnly}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setOpenAccessOnly(checked);
-                setPage(1);
-                updateQueryUrl({ open_access: checked });
-              }}
+              checked={filters.openAccessOnly}
+              onChange={(event) => updateFilters({ openAccessOnly: event.target.checked })}
               className="size-4 accent-brand"
             />
             Open access only
           </label>
 
           <div className="flex items-center gap-4 text-base text-muted">
-            <span>
+            <span aria-live="polite">
               {meta.total} {meta.total === 1 ? 'paper' : 'papers'} found
-              {usingFallback ? ' (offline preview)' : ''}
             </span>
-            {(search || category || journal || openAccessOnly || sort !== 'latest') && (
+
+            {hasActiveFilters && (
               <button
                 type="button"
-                onClick={resetFilters}
+                onClick={handleResetFilters}
                 className="inline-flex items-center gap-1.5 font-medium text-brand hover:text-brand-dark"
               >
-                <Filter className="size-4" aria-hidden />
+                <X className="size-4" aria-hidden />
                 Clear filters
               </button>
             )}
@@ -251,57 +295,32 @@ export function ResearchBrowseClient() {
         </div>
       </Card>
 
-      {/* Results Grid */}
-      {isLoading ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((n) => (
-            <Card key={n} className="h-72 animate-pulse bg-white p-6">
-              <div className="h-full w-full" />
-            </Card>
-          ))}
-        </div>
-      ) : items.length === 0 ? (
-        <Card className="p-10 text-center">
-          <BookOpen className="mx-auto size-10 text-muted" aria-hidden />
-          <h2 className="mt-4 text-xl font-semibold text-ink">No matching research papers</h2>
-          <p className="mt-2 text-muted">Try adjusting your search keywords, discipline, or journal filter.</p>
-          <div className="mt-5">
-            <Button type="button" variant="outline" onClick={resetFilters}>
-              Reset all filters
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {items.map((publication) => (
-            <PublicationCard key={publication.slug} publication={publication} />
-          ))}
-        </div>
-      )}
+      {renderResults()}
 
-      {/* Pagination */}
       {meta.last_page > 1 && (
-        <div className="flex items-center justify-between border-t border-line pt-6">
+        <nav aria-label="Pagination" className="flex items-center justify-between border-t border-line pt-6">
           <Button
             type="button"
             variant="outline"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={filters.page <= 1}
+            onClick={() => updateFilters({ page: filters.page - 1 })}
           >
             Previous
           </Button>
+
           <span className="text-base text-muted">
             Page {meta.current_page} of {meta.last_page}
           </span>
+
           <Button
             type="button"
             variant="outline"
-            disabled={page >= meta.last_page}
-            onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+            disabled={filters.page >= meta.last_page}
+            onClick={() => updateFilters({ page: filters.page + 1 })}
           >
             Next
           </Button>
-        </div>
+        </nav>
       )}
     </div>
   );

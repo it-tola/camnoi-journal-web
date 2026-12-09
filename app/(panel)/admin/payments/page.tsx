@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, CheckCircle2, ChevronDown, Clock, DollarSign, FileText, RefreshCw, X } from 'lucide-react';
+import { Check, CheckCircle2, ChevronDown, Clock, DollarSign, Eye, FileText, X, ZoomIn } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/axios';
 import { adminService } from '@/services/adminService';
-import { paymentService } from '@/services/paymentService';
 import type { AdminPaymentItem, Payment } from '@/services/types';
 import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { KpiCard } from '@/components/admin/KpiCard';
 import { RowActionsMenu } from '@/components/admin/RowActionsMenu';
+import { Button } from '@/components/ui/Button';
+import { ImageLightBox } from '@/components/ui/ImageLightBox';
 import { formatCurrency, formatRelativeDate } from '@/utils';
 
 const PAYMENT_STATUS_OPTIONS: { value: Payment['status']; label: string }[] = [
   { value: 'pending', label: 'Pending' },
+  { value: 'awaiting_verification', label: 'Awaiting Verification' },
   { value: 'paid', label: 'Paid' },
   { value: 'failed', label: 'Failed' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -79,9 +81,11 @@ function StatusDropdownCell({ item, onSelectStatus }: StatusDropDownProps) {
   const badgeTone =
     item.status === 'paid'
       ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-      : item.status === 'cancelled' || item.status === 'failed'
-        ? 'border-red-200 bg-red-50 text-red-700'
-        : 'border-line bg-surface text-ink';
+      : item.status === 'awaiting_verification'
+        ? 'border-amber-200 bg-amber-50 text-amber-800'
+        : item.status === 'cancelled' || item.status === 'failed'
+          ? 'border-red-200 bg-red-50 text-red-700'
+          : 'border-line bg-surface text-ink';
 
   return (
     <>
@@ -92,9 +96,9 @@ function StatusDropdownCell({ item, onSelectStatus }: StatusDropDownProps) {
         onClick={toggleMenu}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 rounded-md border px-1 py-0.5 text-[12px] font-medium uppercase transition-colors hover:border-brand disabled:opacity-60 ${badgeTone}`}
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-base font-medium uppercase transition-colors hover:border-brand disabled:opacity-60 ${badgeTone}`}
       >
-        <span>{isUpdating ? 'Updating...' : item.status}</span>
+        <span>{isUpdating ? 'Updating...' : item.status.replace(/_/g, ' ')}</span>
         <ChevronDown className="size-4" aria-hidden />
       </button>
 
@@ -129,11 +133,21 @@ function StatusDropdownCell({ item, onSelectStatus }: StatusDropDownProps) {
 
 export default function AdminPaymentsPage() {
   const [items, setItems] = useState<AdminPaymentItem[]>([]);
-  const [kpis, setKpis] = useState({ total_paid_usd: 0, paid_count: 0, pending_count: 0 });
+  const [kpis, setKpis] = useState({
+    total_paid_usd: 0,
+    paid_count: 0,
+    awaiting_verification_count: 0,
+    pending_count: 0,
+  });
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [invoiceItem, setInvoiceItem] = useState<AdminPaymentItem | null>(null);
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -160,27 +174,62 @@ export default function AdminPaymentsPage() {
     return () => clearTimeout(timer);
   }, [loadPayments]);
 
-  async function handleCheckBakong(item: AdminPaymentItem) {
-    setFeedback(null);
-    setError(null);
-    try {
-      const result = await paymentService.check(item.transaction_id);
-      setFeedback(`Transaction ${item.bill_number} status: ${result.status.toUpperCase()}`);
-      await loadPayments();
-    } catch (err) {
-      setError(getApiErrorMessage(err));
+  const closeInvoiceModal = useCallback(() => {
+    setInvoiceItem(null);
+    setReceiptUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setReceiptError(null);
+    setReceiptLoading(false);
+    setIsLightboxOpen(false);
+  }, []);
+
+  const openInvoiceModal = useCallback(async (item: AdminPaymentItem) => {
+    setInvoiceItem(item);
+    setReceiptUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setReceiptError(null);
+
+    if (!item.has_receipt) {
+      setReceiptLoading(false);
+      return;
     }
-  }
+
+    setReceiptLoading(true);
+    try {
+      const url = await adminService.getPaymentReceiptUrl(item.id);
+      setReceiptUrl(url);
+    } catch (err) {
+      setReceiptError(getApiErrorMessage(err));
+    } finally {
+      setReceiptLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (receiptUrl) URL.revokeObjectURL(receiptUrl);
+    };
+  }, [receiptUrl]);
 
   async function handleUpdateStatus(item: AdminPaymentItem, status: Payment['status']) {
     setFeedback(null);
     setError(null);
+    setIsVerifying(true);
     try {
-      await adminService.updatePaymentStatus(item.id, status);
-      setFeedback(`Updated ${item.bill_number} status to ${status.toUpperCase()}.`);
+      const updated = await adminService.updatePaymentStatus(item.id, status);
+      setFeedback(`Updated ${item.bill_number} status to ${status.replace(/_/g, ' ').toUpperCase()}.`);
+      if (invoiceItem?.id === item.id) {
+        setInvoiceItem({ ...item, ...updated });
+      }
       await loadPayments();
     } catch (err) {
       setError(getApiErrorMessage(err));
+    } finally {
+      setIsVerifying(false);
     }
   }
 
@@ -189,14 +238,14 @@ export default function AdminPaymentsPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink">Payments &amp; Subscriptions</h1>
         <p className="text-base text-muted">
-          Monitor Bakong KHQR transactions for Researcher/Institutional plans and conference fees.
+          Review static KHQR payment receipts and verify Researcher/Institutional plans and conference fees.
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard label="Total Paid (USD)" value={`$${kpis.total_paid_usd.toFixed(2)}`} icon={DollarSign} />
         <KpiCard label="Confirmed Payments" value={kpis.paid_count} icon={CheckCircle2} />
-        <KpiCard label="Pending KHQR" value={kpis.pending_count} icon={Clock} />
+        <KpiCard label="Awaiting Verification" value={kpis.awaiting_verification_count} icon={Clock} />
       </div>
 
       {feedback && (
@@ -231,6 +280,7 @@ export default function AdminPaymentsPage() {
                 <th className="px-4 py-3 font-medium">Type</th>
                 <th className="px-4 py-3 font-medium">Amount</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Receipt</th>
                 <th className="px-4 py-3 font-medium">Paid At</th>
                 <th className="px-4 py-3 text-right font-medium">Actions</th>
               </tr>
@@ -238,13 +288,13 @@ export default function AdminPaymentsPage() {
             <tbody className="divide-y divide-line *:even:bg-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-6 text-center text-muted">
                     Loading payments...
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-muted">
+                  <td colSpan={7} className="px-4 py-6 text-center text-muted">
                     No payment transactions found.
                   </td>
                 </tr>
@@ -257,19 +307,28 @@ export default function AdminPaymentsPage() {
                     <td className="px-4 py-3">
                       <StatusDropdownCell item={item} onSelectStatus={handleUpdateStatus} />
                     </td>
+                    <td className="px-4 py-3">
+                      {item.has_receipt ? (
+                        <button
+                          type="button"
+                          onClick={() => void openInvoiceModal(item)}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-1 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand"
+                        >
+                          <Eye className="size-4" aria-hidden />
+                          Inspect Receipt
+                        </button>
+                      ) : (
+                        <span className="text-base text-muted">No receipt</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-ink">{formatRelativeDate(item.paid_at)}</td>
                     <td className="px-4 py-3 text-right">
                       <RowActionsMenu
                         actions={[
                           {
-                            label: 'View Invoice',
+                            label: 'Review & Invoice',
                             icon: FileText,
-                            onClick: () => setInvoiceItem(item),
-                          },
-                          {
-                            label: 'Check Bakong Status',
-                            icon: RefreshCw,
-                            onClick: () => void handleCheckBakong(item),
+                            onClick: () => void openInvoiceModal(item),
                           },
                         ]}
                       />
@@ -284,13 +343,13 @@ export default function AdminPaymentsPage() {
 
       {invoiceItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div className="w-full max-w-md rounded-md border border-line bg-white p-6">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-xl overflow-y-auto rounded-md border border-line bg-white p-6">
             <div className="flex items-center justify-between border-b border-line pb-3">
-              <h2 className="text-base font-semibold text-ink">Payment Invoice</h2>
+              <h2 className="text-base font-semibold text-ink">Payment Review &amp; Invoice</h2>
               <button
                 type="button"
                 aria-label="Close invoice"
-                onClick={() => setInvoiceItem(null)}
+                onClick={closeInvoiceModal}
                 className="rounded-md p-1 text-muted hover:bg-surface"
               >
                 <X className="size-4" aria-hidden />
@@ -319,11 +378,78 @@ export default function AdminPaymentsPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted">Status</dt>
-                <dd className="uppercase text-brand">{invoiceItem.status}</dd>
+                <dd className="uppercase text-brand">{invoiceItem.status.replace(/_/g, ' ')}</dd>
               </div>
             </dl>
+
+            <div className="mt-5 border-t border-line pt-4">
+              <h3 className="text-base font-semibold text-ink">Submitted Receipt</h3>
+              {!invoiceItem.has_receipt ? (
+                <p className="mt-2 text-base text-muted">No receipt has been uploaded for this payment yet.</p>
+              ) : receiptLoading ? (
+                <p className="mt-2 text-base text-muted">Loading receipt image...</p>
+              ) : receiptError ? (
+                <p className="mt-2 text-base text-red-600">{receiptError}</p>
+              ) : receiptUrl ? (
+                <button
+                  type="button"
+                  onClick={() => setIsLightboxOpen(true)}
+                  className="group relative mt-2 block w-full overflow-hidden rounded-md border border-line bg-surface"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={receiptUrl}
+                    alt={`Receipt for ${invoiceItem.bill_number}`}
+                    className="mx-auto max-h-80 w-full object-contain"
+                  />
+                  <span className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md bg-slate-900/75 px-3 py-1.5 text-base font-medium text-white transition-opacity group-hover:bg-slate-900">
+                    <ZoomIn className="size-4" aria-hidden />
+                    Click to zoom
+                  </span>
+                </button>
+              ) : null}
+            </div>
+
+            {invoiceItem.status !== 'paid' && (
+              <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
+                <Button
+                  type="button"
+                  disabled={isVerifying}
+                  onClick={() => void handleUpdateStatus(invoiceItem, 'paid')}
+                >
+                  Approve (Mark Paid)
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isVerifying}
+                  onClick={() => void handleUpdateStatus(invoiceItem, 'failed')}
+                >
+                  Reject
+                </Button>
+                {invoiceItem.status !== 'pending' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isVerifying}
+                    onClick={() => void handleUpdateStatus(invoiceItem, 'pending')}
+                  >
+                    Keep Pending
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </div>
+      )}
+
+      {isLightboxOpen && receiptUrl && invoiceItem && (
+        <ImageLightBox
+          src={receiptUrl}
+          alt={`Payment receipt for ${invoiceItem.bill_number}`}
+          title={`Receipt — ${invoiceItem.bill_number} ($${Number(invoiceItem.amount).toFixed(2)} ${invoiceItem.currency})`}
+          onClose={() => setIsLightboxOpen(false)}
+        />
       )}
     </div>
   );

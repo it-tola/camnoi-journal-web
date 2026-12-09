@@ -23,15 +23,17 @@ export default function RegisterPage() {
 
     const formData = new FormData(event.currentTarget);
 
+    const payload = {
+      name: String(formData.get('name') ?? ''),
+      email: String(formData.get('email') ?? ''),
+      department: String(formData.get('department') ?? '').trim() || undefined,
+      orcid: String(formData.get('orcid') ?? '').trim() || undefined,
+      password: String(formData.get('password') ?? ''),
+      password_confirmation: String(formData.get('password_confirmation') ?? ''),
+    };
+
     try {
-      await register({
-        name: String(formData.get('name') ?? ''),
-        email: String(formData.get('email') ?? ''),
-        department: String(formData.get('department') ?? '').trim() || undefined,
-        orcid: String(formData.get('orcid') ?? '').trim() || undefined,
-        password: String(formData.get('password') ?? ''),
-        password_confirmation: String(formData.get('password_confirmation') ?? ''),
-      });
+      await register(payload);
       router.push('/subscriptions');
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error));

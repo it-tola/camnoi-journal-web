@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, CreditCard, FileText, LayoutDashboard, LogOut, UserCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { Badge } from '@/components/ui/Badge';
+import { Button } from '../ui/Button';
 
 function getInitials(fullName: string): string {
   const nameParts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -20,8 +20,10 @@ function AuthControlsSkeleton() {
 
 function GuestControls() {
   return (
-    <Link href="/register" className="text-sm font-medium text-brand transition-colors hover:text-brand-dark">
-      Register
+    <Link href="/register">
+      <Button variant="outline" className="text-sm font-medium text-brand transition-colors hover:text-brand-dark">
+        Register
+      </Button>
     </Link>
   );
 }
@@ -49,12 +51,11 @@ function UserAvatar({ userName, hasActiveSubscription }: UserAvatarProps) {
 interface MemberMenuProps {
   userName: string;
   hasActiveSubscription: boolean;
-  subscriptionPlan?: string | null;
   isStaff: boolean;
   onSignOut: () => Promise<void>;
 }
 
-function MemberMenu({ userName, hasActiveSubscription, subscriptionPlan, isStaff, onSignOut }: MemberMenuProps) {
+function MemberMenu({ userName, hasActiveSubscription, isStaff, onSignOut }: MemberMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -123,11 +124,6 @@ function MemberMenu({ userName, hasActiveSubscription, subscriptionPlan, isStaff
         >
           <div className="flex items-center justify-between gap-2 px-3 py-2.5">
             <span className="truncate text-sm font-medium text-ink">{userName}</span>
-            {hasActiveSubscription ? (
-              <Badge tone="brand">{subscriptionPlan ? `${subscriptionPlan} Plan` : 'Researcher Plan'}</Badge>
-            ) : (
-              <span className="text-xs text-muted">No subscription</span>
-            )}
           </div>
 
           <div role="separator" className="my-1 h-px bg-line" />
@@ -160,7 +156,7 @@ function MemberMenu({ userName, hasActiveSubscription, subscriptionPlan, isStaff
               className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-brand transition-colors hover:bg-surface"
             >
               <LayoutDashboard className="size-4 text-brand" aria-hidden />
-              Admin console
+              Dashboard
             </Link>
           )}
 

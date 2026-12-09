@@ -82,11 +82,12 @@ export interface Payment {
   bill_number: string;
   amount: number;
   currency: string;
-  status: "pending" | "paid" | "failed" | "cancelled" | "expired";
-  qr_string?: string | null;
-  md5?: string | null;
+  status: "pending" | "awaiting_verification" | "paid" | "failed" | "cancelled" | "expired";
+  has_receipt?: boolean;
+  receipt_submitted_at?: string | null;
   expires_at?: string | null;
   paid_at?: string | null;
+  verified_at?: string | null;
 }
 
 export interface Subscription {

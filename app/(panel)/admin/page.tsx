@@ -92,7 +92,7 @@ export default function OverviewPage() {
             </Link>
             <Link href="/admin/payments" className={`${quickActionStyle}`}>
               <CreditCard className="size-4 text-brand" aria-hidden />
-              Verify Bakong Payments
+              Verify Payment Receipts
             </Link>
             <Link href="/admin/conference" className={`${quickActionStyle}`}>
               <CalendarDays className="size-4 text-brand" aria-hidden />

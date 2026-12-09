@@ -1,14 +1,17 @@
+'use client';
 import Link from 'next/link';
 import { Menu } from 'lucide-react';
 import { primaryNavigation } from '@/lib/data/site';
 import { Container } from '@/components/ui/Container';
 import { HeaderAuthControls } from './HeaderAuthControls';
 import BrandLogo from '../features/BrandLogo';
+import { useAuth } from '@/context/AuthContext';
 
 const PUBLISH_LINK_CLASS_NAME =
   'hidden items-center rounded-md border border-brand px-4 py-2 text-base font-medium text-brand transition-colors hover:bg-brand hover:text-white sm:inline-flex';
 
 export function SiteHeader() {
+  const { isAuthenticated } = useAuth();
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center justify-between gap-6">
@@ -22,9 +25,11 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-3">
-          <Link href="/submit" className={PUBLISH_LINK_CLASS_NAME}>
-            Publish research
-          </Link>
+          {isAuthenticated && (
+            <Link href="/submit" className={PUBLISH_LINK_CLASS_NAME}>
+              Publish research
+            </Link>
+          )}
           <HeaderAuthControls />
           <details className="relative md:hidden">
             <summary

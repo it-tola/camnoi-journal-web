@@ -2,6 +2,7 @@
 
 import { registrationSteps } from '@/lib/forms/registration';
 import { conferenceService, type ConferenceRegisterPayload } from '@/services/conferenceService';
+import { BakongPaymentBox } from '@/components/features/BakongPaymentBox';
 import { MultiStepForm } from '@/components/forms/MultiStepForm';
 
 const CATEGORY_MAP: Record<string, ConferenceRegisterPayload['participant_category']> = {
@@ -32,7 +33,7 @@ export function RegistrationFormClient() {
     const registration = await conferenceService.register(payload);
 
     if (registration.latest_payment) {
-      // return <BakongPaymentBox payment={registration.latest_payment} />;
+      return <BakongPaymentBox payment={registration.latest_payment} />;
     }
 
     return null;
@@ -44,7 +45,7 @@ export function RegistrationFormClient() {
       submitLabel="Complete registration"
       agreementLabel="I confirm that my registration details are correct."
       successTitle="Registration received"
-      successMessage="Scan the Bakong KHQR below to complete your conference registration payment."
+      successMessage="Scan the static ABA KHQR below and upload your payment receipt for verification."
       onSubmitForm={handleRegistration}
     />
   );
