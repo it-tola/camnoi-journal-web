@@ -73,10 +73,25 @@ interface SubmissionDraft {
   coAuthors: CoAuthorDraft[];
   journal: string;
   articleType: string;
-  funding: string;
-  conflicts: string;
-  ethics: string;
+  funding?: string;
+  conflicts?: string;
+  ethics?: string;
+  fundingOption?: string;
+  fundingOrganization?: string;
+  grantNumber?: string;
+  fundingDetails?: string;
+  conflictOption?: string;
+  conflictDetails?: string;
+  ethicsOption?: string;
+  ethicsCommittee?: string;
+  ethicsReference?: string;
+  ethicsDetails?: string;
+  ethicsReason?: string;
 }
+
+type FundingOption = 'none' | 'received' | 'not_applicable' | '';
+type ConflictOption = 'none' | 'disclose' | '';
+type EthicsOption = 'obtained' | 'not_required' | 'not_applicable' | '';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -108,6 +123,9 @@ export function SubmissionFormClient() {
   const [supplementaryError, setSupplementaryError] = useState<string | null>(null);
 
   const [coAuthors, setCoAuthors] = useState<CoAuthorDraft[]>([]);
+  const [fundingOption, setFundingOption] = useState<FundingOption>('');
+  const [conflictOption, setConflictOption] = useState<ConflictOption>('');
+  const [ethicsOption, setEthicsOption] = useState<EthicsOption>('');
   const [draftNotice, setDraftNotice] = useState<string | null>(null);
   const [draftKeySuffix, setDraftKeySuffix] = useState(0);
   const [loadedDraft, setLoadedDraft] = useState<SubmissionDraft | null>(null);
@@ -116,6 +134,7 @@ export function SubmissionFormClient() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submittedPaperCode, setSubmittedPaperCode] = useState<string | null>(null);
+  const submissionLockRef = useRef(false);
 
   const draftStorageKey = `camnoi_submission_draft_${user?.id ?? 'guest'}`;
 
@@ -130,6 +149,37 @@ export function SubmissionFormClient() {
         if (Array.isArray(parsed.coAuthors)) {
           setCoAuthors(parsed.coAuthors);
         }
+        const legacyFunding = parsed.funding?.trim() ?? '';
+        const legacyConflicts = parsed.conflicts?.trim() ?? '';
+        const legacyEthics = parsed.ethics?.trim() ?? '';
+        setFundingOption(
+          (parsed.fundingOption as FundingOption | undefined) ??
+            (legacyFunding.toLowerCase().includes('not applicable')
+              ? 'not_applicable'
+              : legacyFunding.toLowerCase().includes('no external funding')
+                ? 'none'
+                : legacyFunding
+                  ? 'received'
+                  : ''),
+        );
+        setConflictOption(
+          (parsed.conflictOption as ConflictOption | undefined) ??
+            (legacyConflicts.toLowerCase().includes('no competing interests')
+              ? 'none'
+              : legacyConflicts
+                ? 'disclose'
+                : ''),
+        );
+        setEthicsOption(
+          (parsed.ethicsOption as EthicsOption | undefined) ??
+            (legacyEthics.toLowerCase().includes('not applicable')
+              ? 'not_applicable'
+              : legacyEthics.toLowerCase().includes('not required') || legacyEthics.toLowerCase().includes('exempt')
+                ? 'not_required'
+                : legacyEthics
+                  ? 'obtained'
+                  : ''),
+        );
         setDraftKeySuffix((prev) => prev + 1);
       } catch {
         // Ignore malformed draft
@@ -154,7 +204,8 @@ export function SubmissionFormClient() {
       <Card className="space-y-4 p-8">
         <h2 className="text-xl font-semibold">Researcher Plan Required</h2>
         <p className="text-muted">
-          An active Researcher ($1/yr) or Institutional ($5/yr) plan is required to submit research papers for peer review.
+          An active Researcher ($1/yr) or Institutional ($5/yr) plan is required to submit research papers for peer
+          review.
         </p>
         <div>
           <Button href="/subscriptions">Activate Researcher plan</Button>
@@ -262,9 +313,17 @@ export function SubmissionFormClient() {
       coAuthors,
       journal: String(raw.get('journal') ?? ''),
       articleType: String(raw.get('articleType') ?? ''),
-      funding: String(raw.get('funding') ?? ''),
-      conflicts: String(raw.get('conflicts') ?? ''),
-      ethics: String(raw.get('ethics') ?? ''),
+      fundingOption,
+      fundingOrganization: String(raw.get('fundingOrganization') ?? ''),
+      grantNumber: String(raw.get('grantNumber') ?? ''),
+      fundingDetails: String(raw.get('fundingDetails') ?? ''),
+      conflictOption,
+      conflictDetails: String(raw.get('conflictDetails') ?? ''),
+      ethicsOption,
+      ethicsCommittee: String(raw.get('ethicsCommittee') ?? ''),
+      ethicsReference: String(raw.get('ethicsReference') ?? ''),
+      ethicsDetails: String(raw.get('ethicsDetails') ?? ''),
+      ethicsReason: String(raw.get('ethicsReason') ?? ''),
     };
     window.localStorage.setItem(draftStorageKey, JSON.stringify(draft));
     setDraftNotice('Draft saved locally. Note: attached files must be re-selected if you leave this page.');
@@ -272,6 +331,7 @@ export function SubmissionFormClient() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submissionLockRef.current) return;
     setErrorMessage(null);
     setManuscriptError(null);
     setDraftNotice(null);
@@ -327,14 +387,37 @@ export function SubmissionFormClient() {
       payload.append('supplementary[]', file);
     });
 
-    payload.append('funding_declaration', String(rawFormData.get('funding') ?? ''));
-    payload.append('conflict_declaration', String(rawFormData.get('conflicts') ?? ''));
-    payload.append('ethics_declaration', String(rawFormData.get('ethics') ?? ''));
+    const fundingOrganization = String(rawFormData.get('fundingOrganization') ?? '').trim();
+    const grantNumber = String(rawFormData.get('grantNumber') ?? '').trim();
+    const fundingDetails = String(rawFormData.get('fundingDetails') ?? '').trim();
+    const conflictDetails = String(rawFormData.get('conflictDetails') ?? '').trim();
+    const ethicsCommittee = String(rawFormData.get('ethicsCommittee') ?? '').trim();
+    const ethicsReference = String(rawFormData.get('ethicsReference') ?? '').trim();
+    const ethicsDetails = String(rawFormData.get('ethicsDetails') ?? '').trim();
+    const ethicsReason = String(rawFormData.get('ethicsReason') ?? '').trim();
+    const fundingDeclaration = fundingOption === 'received'
+      ? `This research received funding. Funding organization: ${fundingOrganization}.${grantNumber ? ` Grant number: ${grantNumber}.` : ''}${fundingDetails ? ` Additional details: ${fundingDetails}` : ''}`
+      : fundingOption === 'none'
+        ? 'No external funding.'
+        : 'Not applicable.';
+    const conflictDeclaration = conflictOption === 'disclose'
+      ? `The authors have competing interests to disclose. ${conflictDetails}`
+      : 'The authors declare no competing interests.';
+    const ethicsDeclaration = ethicsOption === 'obtained'
+      ? `Ethical approval was obtained. Ethics committee: ${ethicsCommittee}. Approval reference number: ${ethicsReference}.${ethicsDetails ? ` Additional information: ${ethicsDetails}` : ''}`
+      : ethicsOption === 'not_required'
+        ? `Ethical approval was not required. Reason: ${ethicsReason}`
+        : 'Not applicable.';
+
+    payload.append('funding_declaration', fundingDeclaration);
+    payload.append('conflict_declaration', conflictDeclaration);
+    payload.append('ethics_declaration', ethicsDeclaration);
     payload.append('originality_confirmed', rawFormData.get('originality') ? '1' : '0');
     payload.append('author_approval_confirmed', rawFormData.get('authorApproval') ? '1' : '0');
     payload.append('ethics_confirmed', rawFormData.get('ethicsCompliance') ? '1' : '0');
 
     setIsSubmitting(true);
+    submissionLockRef.current = true;
     setUploadProgress(0);
 
     try {
@@ -349,6 +432,7 @@ export function SubmissionFormClient() {
       setErrorMessage(getApiErrorMessage(error));
     } finally {
       setIsSubmitting(false);
+      submissionLockRef.current = false;
       setUploadProgress(null);
     }
   }
@@ -702,53 +786,165 @@ export function SubmissionFormClient() {
           description="Transparency supports the credibility and integrity of your research."
         />
         <div className="space-y-5">
-          <TextArea
-            name="funding"
-            label="Research funding"
-            required
-            rows={4}
-            defaultValue={loadedDraft?.funding ?? ''}
-            placeholder='List funding organizations and grant numbers, or enter "No external funding".'
-          />
-          <TextArea
-            name="conflicts"
-            label="Conflict of interest"
-            required
-            rows={4}
-            defaultValue={loadedDraft?.conflicts ?? ''}
-            placeholder='Declare any competing interests, or enter "The authors declare no competing interests".'
-          />
-          <TextArea
-            name="ethics"
-            label="Ethical approval / declaration"
-            required
-            rows={4}
-            defaultValue={loadedDraft?.ethics ?? ''}
-            placeholder="Provide the ethics committee name, approval reference, and consent details where applicable."
-            hint="If approval was not required, explain why your research is exempt."
-          />
+          <fieldset className="space-y-3 rounded-lg border border-line p-4">
+            <legend className="px-1 text-sm font-semibold text-ink">Research funding</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([
+                ['none', 'No external funding'],
+                ['received', 'This research received funding'],
+                ['not_applicable', 'Not applicable'],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2.5 rounded-md bg-surface/60 p-3 text-sm text-ink">
+                  <input
+                    type="radio"
+                    name="fundingOption"
+                    value={value}
+                    required
+                    checked={fundingOption === value}
+                    onChange={() => setFundingOption(value)}
+                    className="mt-0.5 size-4 shrink-0 accent-brand"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            {fundingOption === 'received' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  name="fundingOrganization"
+                  label="Funding organization"
+                  icon={Building2}
+                  required
+                  defaultValue={loadedDraft?.fundingOrganization ?? ''}
+                  placeholder="Organization or funding body"
+                />
+                <Input
+                  name="grantNumber"
+                  label="Grant number"
+                  icon={FileText}
+                  defaultValue={loadedDraft?.grantNumber ?? ''}
+                  placeholder="Grant or award reference (if applicable)"
+                />
+                <TextArea
+                  name="fundingDetails"
+                  label="Additional funding details"
+                  rows={3}
+                  defaultValue={loadedDraft?.fundingDetails ?? (loadedDraft?.funding ?? '')}
+                  placeholder="Add any other information about the funding."
+                  wrapperClassName="sm:col-span-2"
+                />
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset className="space-y-3 rounded-lg border border-line p-4">
+            <legend className="px-1 text-sm font-semibold text-ink">Conflict of interest</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([
+                ['none', 'The authors declare no competing interests'],
+                ['disclose', 'The authors have competing interests to disclose'],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2.5 rounded-md bg-surface/60 p-3 text-sm text-ink">
+                  <input
+                    type="radio"
+                    name="conflictOption"
+                    value={value}
+                    required
+                    checked={conflictOption === value}
+                    onChange={() => setConflictOption(value)}
+                    className="mt-0.5 size-4 shrink-0 accent-brand"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            {conflictOption === 'disclose' && (
+              <TextArea
+                name="conflictDetails"
+                label="Competing interest details"
+                required
+                rows={3}
+                defaultValue={loadedDraft?.conflictDetails ?? loadedDraft?.conflicts ?? ''}
+                placeholder="Describe each competing interest and the authors involved."
+              />
+            )}
+          </fieldset>
+
+          <fieldset className="space-y-3 rounded-lg border border-line p-4">
+            <legend className="px-1 text-sm font-semibold text-ink">Ethical approval</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([
+                ['obtained', 'Ethical approval was obtained'],
+                ['not_required', 'Ethical approval was not required'],
+                ['not_applicable', 'Not applicable'],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex items-start gap-2.5 rounded-md bg-surface/60 p-3 text-sm text-ink">
+                  <input
+                    type="radio"
+                    name="ethicsOption"
+                    value={value}
+                    required
+                    checked={ethicsOption === value}
+                    onChange={() => setEthicsOption(value)}
+                    className="mt-0.5 size-4 shrink-0 accent-brand"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            {ethicsOption === 'obtained' && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  name="ethicsCommittee"
+                  label="Ethics committee name"
+                  icon={Building2}
+                  defaultValue={loadedDraft?.ethicsCommittee ?? ''}
+                  placeholder="Committee or institutional review board"
+                />
+                <Input
+                  name="ethicsReference"
+                  label="Approval reference number"
+                  icon={FileText}
+                  defaultValue={loadedDraft?.ethicsReference ?? ''}
+                  placeholder="Approval or protocol number"
+                />
+                <TextArea
+                  name="ethicsDetails"
+                  label="Additional ethical information"
+                  rows={3}
+                  defaultValue={loadedDraft?.ethicsDetails ?? loadedDraft?.ethics ?? ''}
+                  placeholder="Add information about consent, permissions, or safeguards."
+                  wrapperClassName="sm:col-span-2"
+                />
+              </div>
+            )}
+            {ethicsOption === 'not_required' && (
+              <TextArea
+                name="ethicsReason"
+                label="Why was ethical approval not required?"
+                required
+                rows={3}
+                defaultValue={loadedDraft?.ethicsReason ?? loadedDraft?.ethics ?? ''}
+                placeholder="Explain why this research did not require ethical approval."
+              />
+            )}
+          </fieldset>
         </div>
 
-        <div className="space-y-3 pt-1">
-          <label className="flex items-start gap-3 text-sm text-ink">
+        <div className="space-y-3 border-t border-line pt-5">
+          <p className="text-sm font-semibold text-ink">Author declarations <span className="text-rose-500">*</span></p>
+          <label className="flex items-start gap-3 rounded-md bg-surface/60 p-3 text-sm text-ink">
             <input type="checkbox" name="originality" required className="mt-0.5 size-4 shrink-0 accent-brand" />
-            <span>
-              I confirm that this work is original and is not under consideration by another journal.{' '}
-              <span className="text-rose-500 text-[18px]">*</span>
-            </span>
+            <span>I confirm that this manuscript is original and is not under consideration by another journal.</span>
           </label>
-          <label className="flex items-start gap-3 text-sm text-ink">
+          <label className="flex items-start gap-3 rounded-md bg-surface/60 p-3 text-sm text-ink">
             <input type="checkbox" name="authorApproval" required className="mt-0.5 size-4 shrink-0 accent-brand" />
-            <span>
-              All authors have approved this submission and their listed contributions and affiliations.{' '}
-              <span className="text-rose-500 text-[18px]">*</span>
-            </span>
+            <span>I confirm that all authors have reviewed and approved this manuscript.</span>
           </label>
-          <label className="flex items-start gap-3 text-sm text-ink">
+          <label className="flex items-start gap-3 rounded-md bg-surface/60 p-3 text-sm text-ink">
             <input type="checkbox" name="ethicsCompliance" required className="mt-0.5 size-4 shrink-0 accent-brand" />
             <span>
-              Applicable ethical standards, informed consent, and research permissions have been met.{' '}
-              <span className="text-rose-500 text-[18px]">*</span>
+              I confirm that applicable ethical standards, informed consent, and research permissions have been followed.
             </span>
           </label>
         </div>
@@ -762,28 +958,28 @@ export function SubmissionFormClient() {
         />
 
         <div className="rounded-lg border border-line bg-surface/70 p-4 text-sm">
-          <p className="font-semibold text-ink">Please confirm that you have:</p>
+          <p className="font-semibold text-ink">Submission checklist</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
-            <li>Reviewed your title, abstract, and keywords</li>
-            <li>Verified author details and publication preferences</li>
-            <li>Attached the correct manuscript and supporting files</li>
-            <li>Completed funding, competing interests, and ethical declarations</li>
+            <li>Reviewed the manuscript title, abstract, and keywords</li>
+            <li>Checked author details and affiliations</li>
+            <li>Confirmed the target journal and article type</li>
+            <li>Uploaded the manuscript and any supplementary documents</li>
+            <li>Completed the funding, conflict of interest, and ethical declarations</li>
           </ul>
         </div>
 
         <label className="flex items-start gap-3 text-sm font-medium text-ink">
           <input type="checkbox" name="agreement" required className="mt-0.5 size-4 shrink-0 accent-brand" />
           <span>
-            I have reviewed my submission and agree to the author guidelines and publishing policies.{' '}
+            I have reviewed my submission and agree to the journal&apos;s author guidelines and publishing policies.{' '}
             <span className="text-rose-500 text-[18px]">*</span>
           </span>
         </label>
 
         <div className="rounded-lg border border-line bg-surface/70 p-4 text-sm">
-          <p className="font-semibold text-ink">Submission is not a guarantee of publication.</p>
-          <p className="mt-1 text-muted">
-            Your manuscript will undergo independent editorial assessment and, where appropriate, peer review. Payment
-            does not influence the acceptance decision.
+          <p className="text-muted">
+            Submission does not guarantee publication. Your manuscript will undergo editorial assessment and, where
+            appropriate, peer review. Payment does not influence the acceptance decision.
           </p>
         </div>
 
@@ -795,9 +991,16 @@ export function SubmissionFormClient() {
               </span>
               <span className="text-rose-500 text-[18px]">{uploadProgress}%</span>
             </div>
-            <div className="h-2 w-full ovDataTableToolbarPropserflow-hidden rounded-full bg-white">
+            <div
+              className="h-2 w-full overflow-hidden rounded-full bg-white"
+              role="progressbar"
+              aria-label="Submission upload progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={uploadProgress}
+            >
               <div
-                className="h-full bg-rose-500 text-[18px] transition-all duration-200"
+                className="h-full bg-brand transition-all duration-200"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -810,13 +1013,13 @@ export function SubmissionFormClient() {
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
+        <div className="flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted">You can save your work and return later.</p>
-          <div className="flex items-center gap-3">
-            <Button type="button" variant="outline" disabled={isSubmitting} onClick={handleSaveDraft}>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button type="button" variant="outline" disabled={isSubmitting} onClick={handleSaveDraft} className="w-full sm:w-auto">
               Save draft
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
               {isSubmitting ? 'Submitting paper...' : 'Submit paper'}
               <ArrowUpRight className="size-4" aria-hidden />
             </Button>

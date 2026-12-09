@@ -104,7 +104,7 @@ export function ResearchPaperActions({
                       )}
                     </button>
                   </div>
-                  <pre className="whitespace-pre-wrap break-words font-mono text-base text-muted">{item.text}</pre>
+                  <pre className="whitespace-pre-wrap wrap-break-word font-mono text-base text-muted">{item.text}</pre>
                 </div>
               ))}
             </div>
