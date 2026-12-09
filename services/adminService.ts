@@ -6,6 +6,7 @@ import type {
   ConferenceRegistration,
   NewsArticleItem,
   PaginatedList,
+  Payment,
   Subscription,
   User,
 } from "./types";
@@ -77,6 +78,11 @@ export const adminService = {
 
   async getPayments(params?: { status?: string; search?: string; page?: number }): Promise<AdminPaymentsResponse> {
     const { data } = await apiClient.get<ApiResponse<AdminPaymentsResponse>>("/admin/payments", { params });
+    return data.data;
+  },
+
+  async updatePaymentStatus(id: number, status: Payment["status"]): Promise<Payment> {
+    const { data } = await apiClient.patch<ApiResponse<Payment>>(`/admin/payments/${id}/status`, { status });
     return data.data;
   },
 

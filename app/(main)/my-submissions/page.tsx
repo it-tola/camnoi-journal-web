@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Eye, FileText, X } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CheckCircle2, Clock, ExternalLink, Eye, FileText, Pencil, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getApiErrorMessage } from '@/lib/axios';
 import { submissionService } from '@/services/submissionService';
@@ -9,9 +9,12 @@ import type { Submission } from '@/services/types';
 import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
 import { KpiCard } from '@/components/admin/KpiCard';
 import { RowActionsMenu } from '@/components/admin/RowActionsMenu';
+import { SubmissionTimeline } from '@/components/features/SubmissionTimeline';
 import { Button } from '@/components/ui/Button';
 import { PageHero } from '@/components/ui/PageHero';
 import { Section } from '@/components/ui/Section';
+
+const EDITABLE_STATUSES = new Set(['draft', 'submitted', 'revision_required']);
 
 const PROGRESS_STAGES = ['submitted', 'screening', 'under_review', 'accepted', 'published'];
 
@@ -21,7 +24,12 @@ export default function MySubmissionsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+
   const [selected, setSelected] = useState<Submission | null>(null);
+  const [editing, setEditing] = useState<Submission | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadMySubmissions = useCallback(async () => {
@@ -53,6 +61,7 @@ export default function MySubmissionsPage() {
   }, [authLoading, loadMySubmissions]);
 
   async function handleViewDetails(submission: Submission) {
+    setError(null);
     try {
       const full = await submissionService.get(submission.id);
       setSelected(full);
@@ -61,11 +70,48 @@ export default function MySubmissionsPage() {
     }
   }
 
+  async function handleOpenEdit(submission: Submission) {
+    setError(null);
+    try {
+      const full = await submissionService.get(submission.id);
+      setSelected(null);
+      setEditing(full);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    }
+  }
+
+  async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editing) return;
+
+    setFeedback(null);
+    setError(null);
+    setIsSavingEdit(true);
+
+    const formData = new FormData(event.currentTarget);
+    const manuscript = formData.get('manuscript');
+    if (manuscript instanceof File && manuscript.size === 0) {
+      formData.delete('manuscript');
+    }
+
+    try {
+      const updated = await submissionService.update(editing.id, formData);
+      setFeedback(`Updated ${updated.paper_code} successfully.`);
+      setEditing(null);
+      await loadMySubmissions();
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setIsSavingEdit(false);
+    }
+  }
+
   return (
     <>
       <PageHero
         title="My Submissions"
-        description="Track the editorial screening, peer-review status, and publication progress of your manuscripts."
+        description="Track the editorial screening, peer-review timeline, and edit manuscripts awaiting review or revision."
       />
       <Section tone="surface">
         {!authLoading && !isAuthenticated ? (
@@ -92,8 +138,11 @@ export default function MySubmissionsPage() {
               />
             </div>
 
-            <Button href="/submit">New Submission</Button>
-
+            {feedback && (
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-base text-emerald-800">
+                {feedback}
+              </div>
+            )}
             {error && (
               <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-base text-red-700">{error}</div>
             )}
@@ -119,6 +168,7 @@ export default function MySubmissionsPage() {
                     ],
                   },
                 ]}
+                rightAction={<Button href="/submit">New Submission</Button>}
               />
 
               <div className="overflow-x-auto">
@@ -147,10 +197,14 @@ export default function MySubmissionsPage() {
                       </tr>
                     ) : (
                       items.map((item) => {
-                        const stageIndex = PROGRESS_STAGES.indexOf(item.status);
+                        const stageIndex = PROGRESS_STAGES.indexOf(
+                          item.status === 'revision_required' ? 'under_review' : item.status,
+                        );
+                        const canEdit = EDITABLE_STATUSES.has(item.status);
+
                         return (
                           <tr key={item.id} className="hover:bg-surface/60">
-                            <td className="px-4 py-3 font-mono text-base text-brand">{item.paper_code}</td>
+                            <td className="px-4 py-3 font-mono text-base font-medium text-brand">{item.paper_code}</td>
                             <td className="max-w-sm truncate px-4 py-3 font-medium text-ink">{item.title}</td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-1">
@@ -178,10 +232,19 @@ export default function MySubmissionsPage() {
                               <RowActionsMenu
                                 actions={[
                                   {
-                                    label: 'View Progress & Reviews',
+                                    label: 'Track Timeline & Reviews',
                                     icon: Eye,
                                     onClick: () => void handleViewDetails(item),
                                   },
+                                  ...(canEdit
+                                    ? [
+                                        {
+                                          label: 'Edit Manuscript',
+                                          icon: Pencil,
+                                          onClick: () => void handleOpenEdit(item),
+                                        },
+                                      ]
+                                    : []),
                                 ]}
                               />
                             </td>
@@ -196,12 +259,13 @@ export default function MySubmissionsPage() {
           </div>
         )}
 
+        {/* Order-Style Timeline & Reviewer Feedback Modal */}
         {selected && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-            <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-md border border-line bg-white p-6">
+            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-md border border-line bg-white p-6">
               <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
                 <div>
-                  <span className="font-mono text-base text-brand">{selected.paper_code}</span>
+                  <span className="font-mono text-base font-medium text-brand">{selected.paper_code}</span>
                   <h2 className="mt-1 text-lg font-semibold text-ink">{selected.title}</h2>
                 </div>
                 <button
@@ -214,17 +278,18 @@ export default function MySubmissionsPage() {
                 </button>
               </div>
 
-              <div className="mt-4 space-y-4 text-base">
-                <p className="text-muted">
-                  Current status: <strong className="capitalize text-ink">{selected.status.replace(/_/g, ' ')}</strong>
-                </p>
-
+              <div className="mt-5 space-y-6 text-base">
                 <div>
-                  <h3 className="font-medium text-ink">Reviewer Feedback</h3>
+                  <h3 className="mb-3 font-semibold text-ink">Submission Progress</h3>
+                  <SubmissionTimeline status={selected.status} submittedAt={selected.submitted_at} />
+                </div>
+
+                <div className="border-t border-line pt-4">
+                  <h3 className="font-semibold text-ink">Reviewer Feedback</h3>
                   {selected.reviews && selected.reviews.length > 0 ? (
                     <ul className="mt-2 space-y-3">
                       {selected.reviews.map((review) => (
-                        <li key={review.id} className="rounded-md border border-line bg-surface p-3">
+                        <li key={review.id} className="rounded-md border border-line bg-surface p-3.5">
                           <span className="text-base font-semibold uppercase text-brand">
                             {review.recommendation?.replace(/_/g, ' ') ?? review.status}
                           </span>
@@ -236,7 +301,133 @@ export default function MySubmissionsPage() {
                     <p className="mt-1 text-muted">No completed reviews yet.</p>
                   )}
                 </div>
+
+                {selected.publication_slug && (
+                  <div className="flex flex-wrap justify-end gap-3 border-t border-line pt-4">
+                    <Button href={`/research/${selected.publication_slug}`} variant="outline">
+                      <ExternalLink className="size-4" aria-hidden />
+                      View Published Article
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1"}/publications/${selected.publication_slug}/pdf`,
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                    >
+                      <ExternalLink className="size-4" aria-hidden />
+                      View PDF
+                    </Button>
+                  </div>
+                )}
+
+                {EDITABLE_STATUSES.has(selected.status) && (
+                  <div className="flex justify-end border-t border-line pt-4">
+                    <Button type="button" onClick={() => void handleOpenEdit(selected)}>
+                      <Pencil className="size-4" aria-hidden />
+                      Edit Manuscript
+                    </Button>
+                  </div>
+                )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Manuscript Modal */}
+        {editing && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
+            <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-md border border-line bg-white p-6">
+              <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
+                <div>
+                  <span className="font-mono text-base font-medium text-brand">{editing.paper_code}</span>
+                  <h2 className="mt-1 text-lg font-semibold text-ink">Edit Manuscript</h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close edit modal"
+                  onClick={() => setEditing(null)}
+                  className="rounded-md p-1 text-muted hover:bg-surface"
+                >
+                  <X className="size-5" aria-hidden />
+                </button>
+              </div>
+
+              <form onSubmit={(e) => void handleSaveEdit(e)} className="mt-4 space-y-4">
+                <div>
+                  <label className="mb-1 block text-base font-medium text-ink">Paper Title</label>
+                  <input
+                    name="title"
+                    type="text"
+                    required
+                    defaultValue={editing.title}
+                    className="w-full rounded-md border border-line bg-white px-3 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-base font-medium text-ink">Abstract</label>
+                  <textarea
+                    name="abstract"
+                    required
+                    minLength={50}
+                    rows={5}
+                    defaultValue={editing.abstract}
+                    className="w-full rounded-md border border-line bg-white px-3 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-base font-medium text-ink">Keywords</label>
+                    <input
+                      name="keywords"
+                      type="text"
+                      required
+                      defaultValue={editing.keywords}
+                      className="w-full rounded-md border border-line bg-white px-3 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-base font-medium text-ink">Publication Type</label>
+                    <select
+                      name="article_type"
+                      defaultValue={editing.article_type}
+                      className="w-full rounded-md border border-line bg-white px-3 py-2.5 text-base text-ink focus:border-brand focus:outline-none"
+                    >
+                      <option value="research_article">Research article</option>
+                      <option value="review_article">Review article</option>
+                      <option value="case_study">Case study</option>
+                      <option value="short_communication">Short communication</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-base font-medium text-ink">
+                    Replace Manuscript File (optional, PDF or DOCX)
+                  </label>
+                  <input
+                    name="manuscript"
+                    type="file"
+                    accept=".pdf,.docx"
+                    className="w-full rounded-md border border-line bg-white px-3 py-2 text-base text-ink"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 border-t border-line pt-4">
+                  <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSavingEdit}>
+                    {isSavingEdit ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </form>
             </div>
           </div>
         )}

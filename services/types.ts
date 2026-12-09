@@ -19,6 +19,7 @@ export interface User {
   role: "researcher" | "reviewer" | "editor" | "admin";
   institution?: Institution | null;
   has_active_subscription: boolean;
+  subscription_plan?: string | null;
 }
 
 export interface AuthPayload {
@@ -55,6 +56,7 @@ export interface PublicationItem {
   journal?: string | null;
   doi: string;
   open_access: boolean;
+  has_pdf?: boolean;
 }
 
 export interface PaginatedPublications {
@@ -134,6 +136,7 @@ export interface Submission {
   article_type: string;
   status: string;
   submitted_at?: string | null;
+  publication_slug?: string | null;
   journal?: Journal;
   discipline?: Discipline;
   authors?: SubmissionAuthorItem[];

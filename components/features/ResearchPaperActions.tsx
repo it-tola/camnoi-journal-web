@@ -1,23 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Download, Quote, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Quote, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 interface ResearchPaperActionsProps {
+  slug: string;
   title: string;
   authors: string;
   journal: string;
   publishedOn: string;
   doi: string;
+  hasPdf?: boolean;
 }
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+
 export function ResearchPaperActions({
+  slug,
   title,
   authors,
   journal,
   publishedOn,
   doi,
+  hasPdf = false,
 }: ResearchPaperActionsProps) {
   const [showCiteModal, setShowCiteModal] = useState(false);
   const [copiedFormat, setCopiedFormat] = useState<string | null>(null);
@@ -26,6 +32,16 @@ export function ResearchPaperActions({
   const apa = `${authors} (${year}). ${title}. ${journal}. https://doi.org/${doi}`;
   const ieee = `${authors}, "${title}," ${journal}, ${year}, doi: ${doi}.`;
   const bibtex = `@article{camnoi_${year},\n  title={${title}},\n  author={${authors}},\n  journal={${journal}},\n  year={${year}},\n  doi={${doi}}\n}`;
+
+  const pdfUrl = `${API_BASE_URL}/publications/${slug}/pdf`;
+
+  function handleViewPdf() {
+    if (hasPdf) {
+      window.open(pdfUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    window.print();
+  }
 
   async function copyCitation(format: string, text: string) {
     await navigator.clipboard.writeText(text);
@@ -36,9 +52,9 @@ export function ResearchPaperActions({
   return (
     <>
       <div className="mt-6 flex flex-wrap gap-3">
-        <Button type="button" onClick={() => window.print()}>
-          <Download className="size-4" aria-hidden />
-          Download PDF
+        <Button type="button" onClick={handleViewPdf}>
+          <ExternalLink className="size-4" aria-hidden />
+          {hasPdf ? "View PDF" : "Print / Save PDF"}
         </Button>
         <Button type="button" variant="outline" onClick={() => setShowCiteModal(true)}>
           <Quote className="size-4" aria-hidden />

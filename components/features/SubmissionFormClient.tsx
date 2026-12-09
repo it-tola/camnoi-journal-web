@@ -152,12 +152,12 @@ export function SubmissionFormClient() {
   if (!isLoading && !hasActiveSubscription) {
     return (
       <Card className="space-y-4 p-8">
-        <h2 className="text-xl font-semibold">1-Year Submission Subscription Required</h2>
+        <h2 className="text-xl font-semibold">Researcher Plan Required</h2>
         <p className="text-muted">
-          An active 1-year subscription is required to submit research papers for peer review.
+          An active Researcher ($1/yr) or Institutional ($5/yr) plan is required to submit research papers for peer review.
         </p>
         <div>
-          <Button href="/subscriptions">Activate 1-year subscription</Button>
+          <Button href="/subscriptions">Activate Researcher plan</Button>
         </div>
       </Card>
     );

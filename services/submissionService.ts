@@ -38,6 +38,12 @@ export const submissionService = {
     return data.data;
   },
 
+  async update(id: number, formData: FormData): Promise<Submission> {
+    formData.append("_method", "PATCH");
+    const { data } = await apiClient.post<ApiResponse<Submission>>(`/submissions/${id}`, formData);
+    return data.data;
+  },
+
   async status(id: number, status: string): Promise<Submission> {
     const { data } = await apiClient.patch<ApiResponse<Submission>>(`/submissions/${id}/status`, { status });
     return data.data;

@@ -49,11 +49,12 @@ function UserAvatar({ userName, hasActiveSubscription }: UserAvatarProps) {
 interface MemberMenuProps {
   userName: string;
   hasActiveSubscription: boolean;
+  subscriptionPlan?: string | null;
   isStaff: boolean;
   onSignOut: () => Promise<void>;
 }
 
-function MemberMenu({ userName, hasActiveSubscription, isStaff, onSignOut }: MemberMenuProps) {
+function MemberMenu({ userName, hasActiveSubscription, subscriptionPlan, isStaff, onSignOut }: MemberMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -123,7 +124,7 @@ function MemberMenu({ userName, hasActiveSubscription, isStaff, onSignOut }: Mem
           <div className="flex items-center justify-between gap-2 px-3 py-2.5">
             <span className="truncate text-sm font-medium text-ink">{userName}</span>
             {hasActiveSubscription ? (
-              <Badge tone="brand">1-Yr Active</Badge>
+              <Badge tone="brand">{subscriptionPlan ? `${subscriptionPlan} Plan` : 'Researcher Plan'}</Badge>
             ) : (
               <span className="text-xs text-muted">No subscription</span>
             )}
@@ -200,6 +201,7 @@ export function HeaderAuthControls() {
     <MemberMenu
       userName={user.name}
       hasActiveSubscription={hasActiveSubscription}
+      subscriptionPlan={user.subscription_plan}
       isStaff={user.role === 'editor' || user.role === 'admin'}
       onSignOut={logout}
     />

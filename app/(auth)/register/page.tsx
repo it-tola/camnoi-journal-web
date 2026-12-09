@@ -47,7 +47,7 @@ export default function RegisterPage() {
       illustrationUrl={studentGraduationIllustration}
       illustrationAlt="Researcher creating an academic account"
       panelTitle="Share your research with the world."
-      panelDescription="Create your researcher profile, activate a 1-year submission plan, and publish with independent peer review."
+      panelDescription="Create your researcher profile, activate the Researcher plan, and publish with independent peer review."
       footerPrompt="Already have an account?"
       footerLinkLabel="Sign in"
       footerLinkHref="/login"

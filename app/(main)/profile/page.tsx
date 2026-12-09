@@ -1,22 +1,22 @@
-"use client";
+'use client';
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Building2, CheckCircle2, Fingerprint, KeyRound, Mail, User as UserIcon } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
-import { getApiErrorMessage } from "@/lib/axios";
-import { authService } from "@/services/authService";
-import type { Institution } from "@/services/types";
-import { IconInput } from "@/components/auth/IconInput";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { PageHero } from "@/components/ui/PageHero";
-import { Section } from "@/components/ui/Section";
+import { useEffect, useState, type FormEvent } from 'react';
+import { Building2, CheckCircle2, Fingerprint, KeyRound, Mail, User as UserIcon } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { getApiErrorMessage } from '@/lib/axios';
+import { authService } from '@/services/authService';
+import type { Institution } from '@/services/types';
+import { IconInput } from '@/components/auth/IconInput';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { PageHero } from '@/components/ui/PageHero';
+import { Section } from '@/components/ui/Section';
 
 export default function ProfilePage() {
   const { user, isLoading, isAuthenticated, hasActiveSubscription, updateProfile } = useAuth();
   const [institutions, setInstitutions] = useState<Institution[]>([]);
-  const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>("");
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>('');
 
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (user?.institution?.id) {
       queueMicrotask(() => {
-        setSelectedInstitutionId(String(user.institution?.id ?? ""));
+        setSelectedInstitutionId(String(user.institution?.id ?? ''));
       });
     }
   }, [user?.institution?.id]);
@@ -59,12 +59,12 @@ export default function ProfilePage() {
 
     try {
       await updateProfile({
-        name: String(formData.get("name") ?? ""),
-        department: String(formData.get("department") ?? "").trim() || undefined,
-        orcid: String(formData.get("orcid") ?? "").trim() || undefined,
+        name: String(formData.get('name') ?? ''),
+        department: String(formData.get('department') ?? '').trim() || undefined,
+        orcid: String(formData.get('orcid') ?? '').trim() || undefined,
         institution_id: selectedInstitutionId ? Number(selectedInstitutionId) : null,
       });
-      setProfileMessage("Profile details saved.");
+      setProfileMessage('Profile details saved.');
     } catch (err) {
       setProfileError(getApiErrorMessage(err));
     } finally {
@@ -83,11 +83,11 @@ export default function ProfilePage() {
 
     try {
       await authService.updatePassword({
-        current_password: String(formData.get("current_password") ?? ""),
-        password: String(formData.get("password") ?? ""),
-        password_confirmation: String(formData.get("password_confirmation") ?? ""),
+        current_password: String(formData.get('current_password') ?? ''),
+        password: String(formData.get('password') ?? ''),
+        password_confirmation: String(formData.get('password_confirmation') ?? ''),
       });
-      setPasswordMessage("Password updated successfully.");
+      setPasswordMessage('Password updated successfully.');
       form.reset();
     } catch (err) {
       setPasswordError(getApiErrorMessage(err));
@@ -123,7 +123,9 @@ export default function ProfilePage() {
               <div className="flex flex-wrap gap-2">
                 <Badge tone="neutral">{user.role}</Badge>
                 {hasActiveSubscription ? (
-                  <Badge tone="brand">1-Yr Submission Active</Badge>
+                  <Badge tone="brand">
+                    {user.subscription_plan ? `${user.subscription_plan} Plan` : 'Researcher Plan'}
+                  </Badge>
                 ) : (
                   <Badge tone="neutral">Reader Plan (Free)</Badge>
                 )}
@@ -134,7 +136,7 @@ export default function ProfilePage() {
                   My submissions
                 </Button>
                 <Button href="/subscriptions" className="w-full">
-                  {hasActiveSubscription ? "Manage subscription" : "Upgrade ($1 / year)"}
+                  {hasActiveSubscription ? 'Manage subscription' : 'Upgrade ($1 / year)'}
                 </Button>
               </div>
             </Card>
@@ -158,13 +160,7 @@ export default function ProfilePage() {
                 )}
 
                 <form onSubmit={(e) => void handleProfileSubmit(e)} className="mt-5 space-y-4">
-                  <IconInput
-                    label="Full name"
-                    name="name"
-                    icon={UserIcon}
-                    required
-                    defaultValue={user.name}
-                  />
+                  <IconInput label="Full name" name="name" icon={UserIcon} required defaultValue={user.name} />
 
                   <IconInput
                     label="Email address"
@@ -199,7 +195,7 @@ export default function ProfilePage() {
                       label="Department"
                       name="department"
                       icon={Building2}
-                      defaultValue={user.department ?? ""}
+                      defaultValue={user.department ?? ''}
                       placeholder="Computer Science"
                     />
 
@@ -207,7 +203,7 @@ export default function ProfilePage() {
                       label="ORCID iD"
                       name="orcid"
                       icon={Fingerprint}
-                      defaultValue={user.orcid ?? ""}
+                      defaultValue={user.orcid ?? ''}
                       placeholder="0000-0000-0000-0000"
                       pattern="\d{4}-\d{4}-\d{4}-\d{3}[\dX]"
                     />
@@ -215,7 +211,7 @@ export default function ProfilePage() {
 
                   <div className="pt-2">
                     <Button type="submit" disabled={isSavingProfile}>
-                      {isSavingProfile ? "Saving..." : "Save profile"}
+                      {isSavingProfile ? 'Saving...' : 'Save profile'}
                     </Button>
                   </div>
                 </form>
@@ -267,7 +263,7 @@ export default function ProfilePage() {
 
                   <div className="pt-2">
                     <Button type="submit" variant="outline" disabled={isSavingPassword}>
-                      {isSavingPassword ? "Updating..." : "Update password"}
+                      {isSavingPassword ? 'Updating...' : 'Update password'}
                     </Button>
                   </div>
                 </form>

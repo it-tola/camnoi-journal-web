@@ -1,9 +1,20 @@
 'use client';
-import { useAuth } from '@/context/AuthContext';
-import { ArrowLeft, CalendarDays, CreditCard, FileText, LayoutDashboard, LogOut, Users } from 'lucide-react';
+
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  CalendarDays,
+  CreditCard,
+  FileText,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PowerIcon,
+  Settings,
+  Users,
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 const ADMIN_NAV = [
   { label: 'Overview', href: '/admin', icon: LayoutDashboard },
@@ -11,24 +22,73 @@ const ADMIN_NAV = [
   { label: 'Payments', href: '/admin/payments', icon: CreditCard },
   { label: 'Conference', href: '/admin/conference', icon: CalendarDays },
   { label: 'Users', href: '/admin/users', icon: Users },
+  { label: 'Settings', href: '/admin/settings', icon: Settings },
 ];
 
-const AppSidebar = () => {
+interface AppSidebarProps {
+  isCollapsed: boolean;
+  onToggleCollapse: () => void;
+}
+
+const AppSidebar = ({ isCollapsed, onToggleCollapse }: AppSidebarProps) => {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
-      <div className="flex h-16 items-center gap-2 border-b border-line px-5">
-        <Link href="/admin" className="flex items-center gap-2.5">
-          <Image src="/images/camnoi.png" alt="CAMNOI" width={36} height={36} className="size-9 object-contain" />
-          <div>
-            <span className="block text-base font-semibold text-primary">CAMNOI</span>
-            <span className="block text-base text-muted capitalize">{user?.role}</span>
-          </div>
+    <aside
+      className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-white transition-all duration-200 md:flex ${
+        isCollapsed ? 'w-20' : 'w-64'
+      }`}
+    >
+      <div
+        className={`flex h-16 items-center border-b border-line ${
+          isCollapsed ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        <Link href="/admin" className="flex items-center gap-2.5 overflow-hidden" title="CAMNOI Admin">
+          <Image
+            src="/images/camnoi.png"
+            alt="CAMNOI"
+            width={36}
+            height={36}
+            className="size-9 shrink-0 object-contain"
+          />
+          {!isCollapsed && (
+            <div className="min-w-0">
+              <span className="block text-brand truncate text-base font-semibold leading-tight!">CAMNOI</span>
+              <span className="block truncate text-base capitalize text-muted leading-tight!">{user?.role}</span>
+            </div>
+          )}
         </Link>
+
+        {!isCollapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+            className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface hover:text-ink"
+          >
+            <PanelLeftClose className="size-5" aria-hidden />
+          </button>
+        )}
       </div>
 
-      <nav aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
+      {isCollapsed && (
+        <div className="flex justify-center border-b border-line py-2">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            className="rounded-md p-2 text-muted transition-colors hover:bg-surface hover:text-ink"
+          >
+            <PanelLeftOpen className="size-5" aria-hidden />
+          </button>
+        </div>
+      )}
+
+      <nav aria-label="Admin navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
         {ADMIN_NAV.map((item) => {
           const Icon = item.icon;
           const isActive = item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href);
@@ -36,34 +96,29 @@ const AppSidebar = () => {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-base font-medium transition-colors ${
-                isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface hover:text-ink'
-              }`}
+              title={isCollapsed ? item.label : undefined}
+              className={`flex items-center rounded-md py-2.5 text-base font-medium transition-colors ${
+                isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+              } ${isActive ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-surface hover:text-ink'}`}
             >
-              <Icon className="size-4 shrink-0" aria-hidden />
-              {item.label}
+              <Icon className="size-5 shrink-0" aria-hidden />
+              {!isCollapsed && <span className="truncate">{item.label}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="space-y-1 border-t border-line p-3">
-        <Link
-          href="/"
-          className="flex items-center gap-2 rounded-md px-3 py-2 text-base text-muted transition-colors hover:bg-surface hover:text-ink"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          Public site
-        </Link>
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-base text-muted transition-colors hover:bg-surface hover:text-ink"
-        >
-          <LogOut className="size-4" aria-hidden />
-          Sign out
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        title={isCollapsed ? 'Sign out' : undefined}
+        className={`cursor-pointer w-full flex justify-center items-center py-4 text-left text-base text-white bg-rose-500 transition-colors hover:bg-rose-600 hover:text-white/90 ${
+          isCollapsed ? 'justify-center px-2' : 'gap-2.5 px-3'
+        }`}
+      >
+        {!isCollapsed && <span className="text-base">Sign out</span>}
+        <PowerIcon className="size-5 shrink-0" aria-hidden />
+      </button>
     </aside>
   );
 };

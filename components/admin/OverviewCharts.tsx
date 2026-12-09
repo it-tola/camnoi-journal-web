@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   ArcElement,
@@ -9,8 +9,8 @@ import {
   LinearScale,
   Tooltip,
   type ChartOptions,
-} from "chart.js";
-import { Bar, Doughnut } from "react-chartjs-2";
+} from 'chart.js';
+import { Bar, Doughnut } from 'react-chartjs-2';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
 ChartJS.defaults.font.size = 16;
@@ -31,22 +31,22 @@ interface OverviewChartsProps {
   statusBreakdown: StatusSlice[];
 }
 
-const SLICE_COLORS = ["#1d4ed8", "#0b1b3a", "#059669", "#d97706", "#64748b", "#dc2626"];
+const SLICE_COLORS = ['#1d4ed8', '#0b1b3a', '#059669', '#d97706', '#64748b', '#dc2626'];
 
 export function OverviewCharts({ monthlySeries, statusBreakdown }: OverviewChartsProps) {
   const barData = {
-    labels: monthlySeries.map((item) => item.month.split(" ")[0]),
+    labels: monthlySeries.map((item) => item.month.split(' ')[0]),
     datasets: [
       {
-        label: "Submissions",
+        label: 'Submissions',
         data: monthlySeries.map((item) => item.submissions),
-        backgroundColor: "#1d4ed8",
+        backgroundColor: '#1d4ed8',
         borderRadius: 6,
       },
     ],
   };
 
-  const barOptions: ChartOptions<"bar"> = {
+  const barOptions: ChartOptions<'bar'> = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -61,38 +61,38 @@ export function OverviewCharts({ monthlySeries, statusBreakdown }: OverviewChart
     scales: {
       x: {
         grid: { display: false },
-        ticks: { font: { size: 16 }, color: "#51617a" },
+        ticks: { font: { size: 16 }, color: '#51617a' },
       },
       y: {
         beginAtZero: true,
-        ticks: { precision: 0, font: { size: 16 }, color: "#51617a" },
-        grid: { color: "#dbe3ef" },
+        ticks: { precision: 0, font: { size: 16 }, color: '#51617a' },
+        grid: { color: '#dbe3ef' },
       },
     },
   };
 
   const doughnutData = {
-    labels: statusBreakdown.map((item) => item.status.replace(/_/g, " ")),
+    labels: statusBreakdown.map((item) => item.status.replace(/_/g, ' ')),
     datasets: [
       {
         data: statusBreakdown.map((item) => item.count),
         backgroundColor: statusBreakdown.map((_, idx) => SLICE_COLORS[idx % SLICE_COLORS.length]),
         borderWidth: 2,
-        borderColor: "#ffffff",
+        borderColor: '#ffffff',
       },
     ],
   };
 
-  const doughnutOptions: ChartOptions<"doughnut"> = {
+  const doughnutOptions: ChartOptions<'doughnut'> = {
     responsive: true,
     maintainAspectRatio: false,
-    cutout: "62%",
+    cutout: '62%',
     plugins: {
       legend: {
-        position: "bottom",
+        position: 'bottom',
         labels: {
           font: { size: 16 },
-          color: "#0f172a",
+          color: '#0f172a',
           boxWidth: 14,
           padding: 14,
         },

@@ -1,15 +1,16 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { AdminBreadcrumb } from '@/components/admin/AdminBreadcrumb';
+import { Breadcrumb } from '@/components/admin/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import AppNavbar from '@/components/features/AppNavbar';
 import AppSidebar from '@/components/features/AppSidebar';
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, isLoading, isAuthenticated } = useAuth();
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   if (isLoading) {
     return (
@@ -43,14 +44,16 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-surface text-ink">
-      {/* Sidebar */}
-      <AppSidebar />
+      {/* Fixed Collapsible Sidebar */}
+      <AppSidebar isCollapsed={isCollapsed} onToggleCollapse={() => setIsCollapsed((prev) => !prev)} />
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className={`flex min-w-0 flex-1 flex-col transition-all duration-200 ${isCollapsed ? 'md:pl-20' : 'md:pl-64'}`}
+      >
         <AppNavbar user={user} />
         <main className="flex-1 p-6">
-          <AdminBreadcrumb />
+          <Breadcrumb />
           {children}
         </main>
       </div>

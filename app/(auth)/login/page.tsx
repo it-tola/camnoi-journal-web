@@ -39,7 +39,7 @@ export default function LoginPage() {
   return (
     <AuthWrapper
       title="Welcome back"
-      subtitle="Sign in to manage your 1-year submission subscription and manuscripts."
+      subtitle="Sign in to manage your Researcher plan and manuscripts."
       illustrationUrl={remoteWorkIllustration}
       illustrationAlt="Researcher signing in to the CAMNOI platform"
       panelTitle="Peer-reviewed publishing, simplified."

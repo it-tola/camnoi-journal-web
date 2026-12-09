@@ -11,7 +11,10 @@ import { KpiCard } from '@/components/admin/KpiCard';
 import { OverviewCharts } from '@/components/admin/OverviewCharts';
 import { RowActionsMenu } from '@/components/admin/RowActionsMenu';
 
-export default function AdminOverviewPage() {
+const quickActionStyle =
+  'flex items-center gap-2.5 rounded-md border border-line bg-surface px-4 py-3 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand';
+
+export default function OverviewPage() {
   const router = useRouter();
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +64,7 @@ export default function AdminOverviewPage() {
           icon={BookOpenCheck}
         />
         <KpiCard
-          label="Active 1-Yr Subscriptions"
+          label="Active Subscriptions"
           value={data.kpis.active_subscriptions}
           hint={`${data.kpis.total_users} registered users`}
           icon={Users}
@@ -83,31 +86,19 @@ export default function AdminOverviewPage() {
           <h2 className="text-base font-semibold text-ink">Quick Actions</h2>
           <p className="mt-0.5 text-base text-muted">Jump directly to common editorial tasks</p>
           <div className="mt-4 space-y-2">
-            <Link
-              href="/admin/submissions"
-              className="flex items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand"
-            >
+            <Link href="/admin/submissions" className={`${quickActionStyle}`}>
               <FileCheck2 className="size-4 text-brand" aria-hidden />
               Review Pending Papers
             </Link>
-            <Link
-              href="/admin/payments"
-              className="flex items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand"
-            >
+            <Link href="/admin/payments" className={`${quickActionStyle}`}>
               <CreditCard className="size-4 text-brand" aria-hidden />
               Verify Bakong Payments
             </Link>
-            <Link
-              href="/admin/conference"
-              className="flex items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand"
-            >
+            <Link href="/admin/conference" className={`${quickActionStyle}`}>
               <CalendarDays className="size-4 text-brand" aria-hidden />
               Conference &amp; News
             </Link>
-            <Link
-              href="/admin/users"
-              className="flex items-center gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand"
-            >
+            <Link href="/admin/users" className={`${quickActionStyle}`}>
               <Users className="size-4 text-brand" aria-hidden />
               Manage Users
             </Link>
@@ -135,7 +126,7 @@ export default function AdminOverviewPage() {
                   <th className="px-4 py-3 text-right font-medium">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="divide-y divide-line *:even:bg-gray-100">
                 {data.recent_submissions.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-6 text-center text-muted">
@@ -145,7 +136,9 @@ export default function AdminOverviewPage() {
                 ) : (
                   data.recent_submissions.map((item) => (
                     <tr key={item.id} className="hover:bg-surface/60">
-                      <td className="px-4 py-3 font-mono text-base text-brand">{item.paper_code}</td>
+                      <td className="px-4 py-3 font-mono text-base text-brand hover:underline hover:cursor-pointer">
+                        <Link href={`/admin/submissions/${item.id}`}>{item.paper_code}</Link>
+                      </td>
                       <td className="max-w-xs truncate px-4 py-3 font-medium text-ink">{item.title}</td>
                       <td className="px-4 py-3">
                         <span className="inline-block rounded-md border border-line bg-surface px-2 py-0.5 text-base capitalize text-ink">

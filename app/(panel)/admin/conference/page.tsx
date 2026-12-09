@@ -212,7 +212,7 @@ export default function AdminConferencePage() {
                     <th className="px-4 py-3 font-medium">Payment</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody className="divide-y divide-line *:even:bg-gray-100">
                   {registrations.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-6 text-center text-muted">

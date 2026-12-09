@@ -12,13 +12,15 @@ const SEGMENT_LABELS: Record<string, string> = {
   users: 'Users',
 };
 
-export function AdminBreadcrumb() {
+export function Breadcrumb() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);
 
   const crumbs = segments.map((segment, index) => {
     const href = '/' + segments.slice(0, index + 1).join('/');
-    const label = SEGMENT_LABELS[segment] ?? segment.replace(/-/g, ' ');
+    const label = /^\d+$/.test(segment)
+      ? `Review #${segment}`
+      : (SEGMENT_LABELS[segment] ?? segment.replace(/-/g, ' '));
     return { href, label, isLast: index === segments.length - 1 };
   });
 

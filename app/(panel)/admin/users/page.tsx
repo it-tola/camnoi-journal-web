@@ -1,20 +1,21 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Plus, ShieldCheck, Trash2, UserCheck, Users, X } from "lucide-react";
-import { getApiErrorMessage } from "@/lib/axios";
-import { adminService } from "@/services/adminService";
-import type { User } from "@/services/types";
-import { DataTableToolbar } from "@/components/admin/DataTableToolbar";
-import { KpiCard } from "@/components/admin/KpiCard";
-import { RowActionsMenu } from "@/components/admin/RowActionsMenu";
-import { Button } from "@/components/ui/Button";
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Plus, ShieldCheck, Trash2, UserCheck, Users, X } from 'lucide-react';
+import { getApiErrorMessage } from '@/lib/axios';
+import { adminService } from '@/services/adminService';
+import type { User } from '@/services/types';
+import { DataTableToolbar } from '@/components/admin/DataTableToolbar';
+import { KpiCard } from '@/components/admin/KpiCard';
+import { RowActionsMenu } from '@/components/admin/RowActionsMenu';
+import { Button } from '@/components/ui/Button';
+import Avatar from '@/components/ui/Avatar';
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [kpis, setKpis] = useState({ total_users: 0, active_subscriptions: 0 });
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
+  const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -54,12 +55,12 @@ export default function AdminUsersPage() {
 
     try {
       const created = await adminService.createUser({
-        name: String(formData.get("name") ?? ""),
-        email: String(formData.get("email") ?? ""),
-        password: String(formData.get("password") ?? ""),
-        role: String(formData.get("role") ?? "researcher") as User["role"],
-        department: String(formData.get("department") ?? "").trim() || undefined,
-        orcid: String(formData.get("orcid") ?? "").trim() || undefined,
+        name: String(formData.get('name') ?? ''),
+        email: String(formData.get('email') ?? ''),
+        password: String(formData.get('password') ?? ''),
+        role: String(formData.get('role') ?? 'researcher') as User['role'],
+        department: String(formData.get('department') ?? '').trim() || undefined,
+        orcid: String(formData.get('orcid') ?? '').trim() || undefined,
       });
       setFeedback(`Created user ${created.name} with role "${created.role}".`);
       setShowCreateModal(false);
@@ -71,7 +72,7 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function handleRoleChange(user: User, role: User["role"]) {
+  async function handleRoleChange(user: User, role: User['role']) {
     setFeedback(null);
     setError(null);
     try {
@@ -98,14 +99,23 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">User Management</h1>
-        <p className="text-base text-muted">Search researchers, reviewers, and editors, create accounts, and assign roles.</p>
+      <div className="flex justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">User Management</h1>
+          <p className="text-base text-muted">
+            Search researchers, reviewers, and editors, create accounts, and assign roles.
+          </p>
+        </div>
+        <Button type="button" onClick={() => setShowCreateModal(true)} className="px-3! py-1.5!">
+          <Plus className="size-4" aria-hidden />
+          Create User
+        </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <KpiCard label="Total Users" value={kpis.total_users} icon={Users} />
-        <KpiCard label="Active 1-Yr Subscriptions" value={kpis.active_subscriptions} icon={UserCheck} />
+        <KpiCard label="Active Subscriptions" value={kpis.active_subscriptions} icon={UserCheck} />
+        <KpiCard label="Active Subscriptions" value={kpis.active_subscriptions} icon={UserCheck} />
       </div>
 
       {feedback && (
@@ -124,23 +134,17 @@ export default function AdminUsersPage() {
           searchPlaceholder="Search by name or email..."
           filters={[
             {
-              label: "Role",
+              label: 'Role',
               value: roleFilter,
               onChange: setRoleFilter,
               options: [
-                { label: "Researcher", value: "researcher" },
-                { label: "Reviewer", value: "reviewer" },
-                { label: "Editor", value: "editor" },
-                { label: "Admin", value: "admin" },
+                { label: 'Researcher', value: 'researcher' },
+                { label: 'Reviewer', value: 'reviewer' },
+                { label: 'Editor', value: 'editor' },
+                { label: 'Admin', value: 'admin' },
               ],
             },
           ]}
-          rightAction={
-            <Button type="button" onClick={() => setShowCreateModal(true)}>
-              <Plus className="size-4" aria-hidden />
-              Create User
-            </Button>
-          }
         />
 
         <div className="overflow-x-auto">
@@ -148,13 +152,14 @@ export default function AdminUsersPage() {
             <thead className="border-b border-line bg-surface text-base uppercase text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">User</th>
+                <th className="px-4 py-3 font-medium">Email</th>
                 <th className="px-4 py-3 font-medium">ORCID</th>
                 <th className="px-4 py-3 font-medium">Role</th>
                 <th className="px-4 py-3 font-medium">Subscription</th>
                 <th className="px-4 py-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line *:even:bg-gray-100">
               {isLoading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-6 text-center text-muted">
@@ -170,49 +175,51 @@ export default function AdminUsersPage() {
               ) : (
                 users.map((u) => (
                   <tr key={u.id} className="hover:bg-surface/60">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-ink">{u.name}</div>
-                      <div className="text-base text-muted">{u.email}</div>
+                    <td className="px-4 py-3 flex items-center gap-2">
+                      <Avatar username={u.name} />
+                      <div className="leading-4">
+                        <div className="font-medium text-ink">{u.name}</div>
+                        <div className="text-base text-muted">{u.department ?? '—'}</div>
+                      </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-base text-muted">{u.orcid ?? "—"}</td>
+                    <td className="px-4 py-3">{u.email}</td>
+                    <td className="px-4 py-3 font-mono text-base text-muted">{u.orcid ?? '—'}</td>
                     <td className="px-4 py-3">
-                      <span className="inline-block rounded-md border border-line bg-surface px-2 py-0.5 text-base capitalize text-ink">
+                      <span className="inline-block rounded-md border border-line bg-surface px-1 text-base uppercase text-ink">
                         {u.role}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-block rounded-md px-2 py-0.5 text-base font-medium ${
-                          u.has_active_subscription
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-surface text-muted"
+                          u.has_active_subscription ? 'bg-emerald-50 text-emerald-700' : 'bg-surface text-muted'
                         }`}
                       >
-                        {u.has_active_subscription ? "Active (1 Yr)" : "Inactive"}
+                        {u.has_active_subscription ? `${u.subscription_plan ?? 'Researcher'}` : 'Inactive'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <RowActionsMenu
                         actions={[
                           {
-                            label: "Set as Researcher",
+                            label: 'Set as Researcher',
                             icon: Users,
-                            onClick: () => void handleRoleChange(u, "researcher"),
+                            onClick: () => void handleRoleChange(u, 'researcher'),
                           },
                           {
-                            label: "Set as Reviewer",
+                            label: 'Set as Reviewer',
                             icon: UserCheck,
-                            onClick: () => void handleRoleChange(u, "reviewer"),
+                            onClick: () => void handleRoleChange(u, 'reviewer'),
                           },
                           {
-                            label: "Set as Editor",
+                            label: 'Set as Editor',
                             icon: ShieldCheck,
-                            onClick: () => void handleRoleChange(u, "editor"),
+                            onClick: () => void handleRoleChange(u, 'editor'),
                           },
                           {
-                            label: "Delete User",
+                            label: 'Delete',
                             icon: Trash2,
-                            variant: "danger",
+                            variant: 'danger',
                             onClick: () => void handleDeleteUser(u),
                           },
                         ]}
@@ -317,7 +324,7 @@ export default function AdminUsersPage() {
                   Cancel
                 </Button>
                 <Button type="submit" disabled={isCreating}>
-                  {isCreating ? "Creating..." : "Create User"}
+                  {isCreating ? 'Creating...' : 'Create User'}
                 </Button>
               </div>
             </form>
