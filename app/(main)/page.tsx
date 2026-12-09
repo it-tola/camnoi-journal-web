@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, Search } from 'lucide-react';
+import { HomeResearchSections } from '@/components/features/HomeResearchSections';
 import { PricingCard } from '@/components/features/PricingCard';
-import { PublicationCard } from '@/components/features/PublicationCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Container } from '@/components/ui/Container';
@@ -10,7 +10,6 @@ import { PageHero } from '@/components/ui/PageHero';
 import { Section } from '@/components/ui/Section';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { disciplines, pricingPlans, trustPoints } from '@/lib/data/home';
-import { featuredPublications, latestPublications, popularPublications } from '@/lib/data/publications';
 
 export const trendingTopics = ['Artificial intelligence', 'Climate resilience', 'Public health'] as const;
 
@@ -75,39 +74,7 @@ export default function HomePage() {
         </Container>
       </section>
 
-      <Section id="featured-research">
-        <SectionHeading
-          title="Research that moves the world forward"
-          description="Explore featured work across disciplines and perspectives."
-          action={{ label: 'Latest research', href: '#latest' }}
-        />
-        <div className="grid gap-6 md:grid-cols-3">
-          {featuredPublications.map((publication) => (
-            <PublicationCard key={publication.slug} publication={publication} />
-          ))}
-        </div>
-      </Section>
-
-      <Section id="latest" tone="surface">
-        <div className="grid gap-12 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <SectionHeading title="Latest publications" />
-            <div className="space-y-6">
-              {latestPublications.map((publication) => (
-                <PublicationCard key={publication.slug} publication={publication} />
-              ))}
-            </div>
-          </div>
-          <div>
-            <SectionHeading title="Popular research" />
-            <div className="space-y-6">
-              {popularPublications.map((publication) => (
-                <PublicationCard key={publication.slug} publication={publication} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </Section>
+      <HomeResearchSections />
 
       <Section id="disciplines">
         <SectionHeading

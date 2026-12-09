@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, BookOpen, Search, X } from 'lucide-react';
+import { AlertCircle, Search, X } from 'lucide-react';
 import { usePlatform } from '@/context/PlatformContext';
 import { getApiErrorMessage } from '@/lib/axios';
 import { publicationService } from '@/services/publicationService';
@@ -10,6 +10,7 @@ import type { PublicationItem } from '@/services/types';
 import { PublicationCard } from '@/components/features/PublicationCard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 
 const PAGE_SIZE = 9;
 const SKELETON_COUNT = 3;
@@ -168,7 +169,9 @@ export function ResearchBrowseClient() {
       return (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
           {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-            <Card key={index} className="h-72 animate-pulse bg-white p-6" />
+            <Card key={index} className="h-72 animate-pulse bg-white p-6">
+              {null}
+            </Card>
           ))}
         </div>
       );
@@ -191,18 +194,17 @@ export function ResearchBrowseClient() {
 
     if (items.length === 0) {
       return (
-        <Card className="p-10 text-center">
-          <BookOpen className="mx-auto size-10 text-muted" aria-hidden />
-          <h2 className="mt-4 text-xl font-semibold text-ink">No matching research papers</h2>
-          <p className="mt-2 text-muted">Try adjusting your search keywords, discipline, or journal filter.</p>
-          {hasActiveFilters && (
-            <div className="mt-5">
+        <EmptyState
+          title="No matching research papers"
+          description="Try adjusting your search keywords, discipline, or journal filter."
+          action={
+            hasActiveFilters ? (
               <Button type="button" variant="outline" onClick={handleResetFilters}>
                 Reset all filters
               </Button>
-            </div>
-          )}
-        </Card>
+            ) : undefined
+          }
+        />
       );
     }
 
