@@ -1,13 +1,13 @@
 services:
   jenkins:
     image: jenkins/jenkins:lts
-    container_name: jenkins
+    container_name: jenkins_ci
     restart: unless-stopped
     ports:
       - '8080:8080'
       - '50000:50000'
     volumes:
-      - jenkins_home:/var/jenkins_home
+      - jenkins_data:/var/jenkins_home
 
 volumes:
-  jenkins_home:
+  jenkins_data:

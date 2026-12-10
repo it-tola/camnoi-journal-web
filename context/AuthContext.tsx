@@ -1,9 +1,14 @@
-"use client";
+'use client';
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { clearAuthToken, getAuthToken } from "@/lib/axios";
-import { authService, type LoginPayload, type RegisterPayload, type UpdateProfilePayload } from "@/services/authService";
-import type { User } from "@/services/types";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { clearAuthToken, getAuthToken } from '@/lib/axios';
+import {
+  authService,
+  type LoginPayload,
+  type RegisterPayload,
+  type UpdateProfilePayload,
+} from '@/services/authService';
+import type { User } from '@/services/types';
 
 interface AuthContextValue {
   user: User | null;
@@ -98,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider.");
+    throw new Error('useAuth must be used within an AuthProvider.');
   }
   return context;
 }
