@@ -1,0 +1,10 @@
+- How to init new account Jenkins?
+
++ Here is command: docker exec jenkins cat /var/jenkins_home/secrets/initialAdminPassword
+ex: 097998bc91854072aac673f9fd0eabc3
+than copy passed in the input box with label password that appear in http://localhost:8080
+
+-------------------------------------------------------------------
+Note: before access to jenkins UI run following this command first:
+=> docker compose up -d
+-------------------------------------------------------------------
